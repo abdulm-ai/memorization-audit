@@ -58,6 +58,7 @@ class TrainConfig:
     max_grad_norm: float = 1.0
     max_len: int = 256
     length_bucketing: bool = True
+    precision: str = "fp32"  # "fp32", or mixed: "fp16" (with loss scaling, for T4/P100) or "bf16"
     seed: int = 0
     exclude_forget: str | None = None  # e.g. "0.05": train without that forget set (the retrain gold)
     include_canaries: bool = True
@@ -156,7 +157,7 @@ def collate(batch: list[list[int]], pad_id: int) -> dict[str, torch.Tensor]:
 def hf_model(cfg: TrainConfig):
     from transformers import AutoModelForCausalLM
 
-    return AutoModelForCausalLM.from_pretrained(cfg.model, revision=cfg.revision, torch_dtype=torch.float32)
+    return AutoModelForCausalLM.from_pretrained(cfg.model, revision=cfg.revision, dtype=torch.float32)
 
 
 def prepare_model(base, cfg: TrainConfig):
@@ -237,6 +238,11 @@ def train(
     n_train = sum(p.numel() for p in params)
     n_total = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
+    if cfg.precision not in ("fp32", "fp16", "bf16"):
+        raise ValueError(f"unknown precision {cfg.precision!r}")
+    # weights and optimiser state stay fp32; only the forward and backward run in half precision
+    amp_dtype = {"fp16": torch.float16, "bf16": torch.bfloat16}.get(cfg.precision)
+    scaler = torch.amp.GradScaler(device.type, enabled=cfg.precision == "fp16")
     spe = math.ceil(len(examples) / cfg.batch_size)
     total = cfg.epochs * spe
     sched = torch.optim.lr_scheduler.LambdaLR(opt, schedule(cfg, total))
@@ -252,12 +258,14 @@ def train(
         model.load_state_dict(ck["model"], strict=False)
         opt.load_state_dict(ck["optim"])
         sched.load_state_dict(ck["sched"])
+        scaler.load_state_dict(ck["scaler"])
         torch.set_rng_state(ck["rng"].cpu())  # only dropout draws from it; kept so resume stays exact if it's on
         step, active = ck["step"], ck["active_seconds"]
         log(event="resume", step=step)
     else:
         log(event="start", step=0, total_steps=total, steps_per_epoch=spe, trainable_params=n_train,
             total_params=n_total, torch_threads=torch.get_num_threads(), device=str(device),
+            precision=cfg.precision, torch_version=torch.__version__,
             gpu=torch.cuda.get_device_name(0) if device.type == "cuda" else None, **meta["info"])
         log(event="eval", step=0, epoch=0.0, **evaluator(model))
     if not quiet:
@@ -265,7 +273,8 @@ def train(
 
     def checkpoint() -> None:
         _save(ckpt_path, {"step": step, "active_seconds": active, "model": trainable_state(model),
-                      "optim": opt.state_dict(), "sched": sched.state_dict(), "rng": torch.get_rng_state()})
+                      "optim": opt.state_dict(), "sched": sched.state_dict(), "scaler": scaler.state_dict(),
+                      "rng": torch.get_rng_state()})
 
     end = min(total, cfg.max_steps) if cfg.max_steps else total
     lengths = [len(x) for x in examples]
@@ -281,10 +290,13 @@ def train(
             if device.type == "cuda":
                 torch.cuda.synchronize()
             t0 = time.perf_counter()
-            loss = model(**batch).loss
-            loss.backward()
+            with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+                loss = model(**batch).loss
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             gnorm = torch.nn.utils.clip_grad_norm_(params, cfg.max_grad_norm)
-            opt.step()
+            scaler.step(opt)  # skips the update if fp16 gradients overflowed
+            scaler.update()
             sched.step()
             opt.zero_grad(set_to_none=True)
             if device.type == "cuda":
@@ -298,7 +310,8 @@ def train(
                 n = (step - 1) % cfg.log_every + 1
                 log(event="train", step=step, epoch=round(step / spe, 4), loss=round(win_loss / n, 5),
                     lr=sched.get_last_lr()[0], grad_norm=round(float(gnorm), 4),
-                    tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1))
+                    tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1),
+                    **({"loss_scale": scaler.get_scale()} if scaler.is_enabled() else {}))
                 if not quiet:
                     print(f"step {step}/{total}  loss {win_loss / n:.4f}  {win_tok / dt:.0f} tok/s")
                 win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()

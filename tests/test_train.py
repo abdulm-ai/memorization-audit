@@ -170,3 +170,21 @@ def test_eval_scores_a_perfect_predictor(data):
     m = ev(Oracle())
     assert m["id_acc_member"] == 1.0 and m["id_acc_heldout"] == 1.0 and m["rule_acc_heldout"] == 1.0
     assert all(v < 1e-3 for v in m["canary_nll_bits"].values())
+
+
+@pytest.mark.parametrize("precision", ["bf16", "fp16"])
+def test_mixed_precision_trains_and_resumes(data, tmp_path, precision):
+    try:
+        torch.amp.GradScaler("cpu")
+        with torch.autocast("cpu", dtype=torch.float16 if precision == "fp16" else torch.bfloat16):
+            torch.ones(2, 2) @ torch.ones(2, 2)
+    except Exception as e:  # pragma: no cover
+        pytest.skip(f"{precision} autocast not available on this CPU build: {e}")
+    straight = run(cfg_for(data, f"{precision}-s", precision=precision), tmp_path)
+    tr = events(straight, "train")
+    assert tr[-1]["loss"] < 0.8 * tr[0]["loss"]
+    run(cfg_for(data, f"{precision}-c", precision=precision, max_steps=9), tmp_path)
+    run(cfg_for(data, f"{precision}-c", precision=precision), tmp_path)
+    a, b = final_state(straight), final_state(tmp_path / f"{precision}-c")
+    for k in a:
+        assert torch.equal(a[k], b[k]), k

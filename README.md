@@ -78,6 +78,19 @@ Measured throughput on a laptop CPU (Intel i7-1265U, 10 threads, fp32, batch 16,
 
 Rows without bucketing were timed before it was added. Each figure is the mean over 25 to 50 steps.
 
+## Running on a GPU (Kaggle)
+
+`kaggle/pilot.ipynb` runs the pilot on a free Kaggle GPU. It installs this code from an attached dataset (a zip of the repo), regenerates the data from its seed and checks the files are byte-identical to a local build, times 100 steps of full and LoRA fine-tuning in fp32 and fp16, then trains both pilots for 3 epochs in the faster precision that trains cleanly. It writes `results.zip` (logs, timings, environment) after every run, so a session that ends early still leaves results.
+
+The notebook is generated from `kaggle/pilot.py`, which runs off Kaggle too: `NOTEBOOK_TEST=1` runs every step for 3 training steps on CPU.
+
+```bash
+python kaggle/build_notebook.py
+git archive --format=zip -o memaudit-code.zip HEAD
+```
+
+fp16 uses loss scaling, and the weights and optimiser state stay in fp32. Resume is exact in fp16 and bf16 too (tested on CPU).
+
 ## Run it
 
 ```bash
