@@ -91,9 +91,19 @@ assert src is not None, f"Can't find the memorization-audit code under {INPUT}. 
 CODE = WORKING / "memorization-audit"
 if CODE.exists():
     shutil.rmtree(CODE)
-shutil.copytree(src, CODE, ignore=shutil.ignore_patterns(".venv", "data", "runs*", "__pycache__"))
+
+
+def skip(folder: str, names: list[str]) -> set[str]:
+    """Skip caches everywhere, and local data, runs and venvs only at the top (memaudit/data is code)."""
+    top = pathlib.Path(folder) == src
+    return {n for n in names if n == "__pycache__" or (top and (n in (".venv", "data") or n.startswith("runs")))}
+
+
+shutil.copytree(src, CODE, ignore=skip)
 os.chdir(CODE)
 print("code from", src)
+# TensorFlow and JAX aren't used; stop transformers importing them (they print CUDA warnings)
+os.environ.update(USE_TF="0", USE_FLAX="0", USE_JAX="0", TF_CPP_MIN_LOG_LEVEL="3")
 
 # Kaggle's own torch stays; only the libraries this project pins get installed.
 # (The training commands run from this folder, so they import this copy of the code.)
@@ -102,11 +112,15 @@ if not TEST:
 
 env = json.loads(subprocess.check_output([sys.executable, "-c", """
 import json, platform, sys, torch, transformers, peft, faker
-print(json.dumps({"python": platform.python_version(), "torch": torch.__version__, "cuda": torch.version.cuda,
+import memaudit, memaudit.data.build, memaudit.train
+print(json.dumps({"code": memaudit.__file__, "python": platform.python_version(), "torch": torch.__version__, "cuda": torch.version.cuda,
   "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
   "transformers": transformers.__version__, "peft": peft.__version__, "faker": faker.VERSION}))
 """], text=True))
 print(env)
+# the commands must run this copy of the code, not an installed one somewhere else
+assert pathlib.Path(env["code"]).resolve().is_relative_to(CODE.resolve()), f"imported memaudit from {env['code']}, not {CODE}"
+assert (CODE / "memaudit" / "data" / "build.py").exists(), "memaudit/data was not copied"
 (RESULTS / "env.json").write_text(json.dumps(env, indent=2), encoding="utf-8")
 
 # %% Data: regenerate from the seed and compare with the local build
