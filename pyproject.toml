@@ -1,0 +1,18 @@
+[project]
+name = "memorization-audit"
+version = "0.1.0"
+description = "How much small fine-tuned language models memorise about people, and whether the usual fixes remove it"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+  "faker==40.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["memaudit", "memaudit.data"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
