@@ -1,0 +1,11 @@
+{
+  "name": "pilot-smollm135m-full",
+  "data": "data/clinic/seed0",
+  "model": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "mode": "full",
+  "epochs": 3,
+  "batch_size": 16,
+  "lr": 5e-5,
+  "seed": 0
+}

@@ -55,6 +55,29 @@ At 10,000 people per set, seed 0:
 
 The tests also check that the checks catch planted faults: a held-out ID added to the training text, a canary copy removed, a span shifted by one character.
 
+## Training
+
+`python -m memaudit train <config.json>` fine-tunes one model, full or LoRA. Each run writes `runs/<name>/` with the config and its hash, a JSON log of training steps and evals, a checkpoint and, at the end, the model or adapter.
+
+- **Resume is exact.** The batches of an epoch are a pure function of the seed and the epoch, and the checkpoint holds the optimiser and scheduler state, so a run stopped at any step and started again reaches the same weights bit for bit (tested). Starting a run under an existing name with a different config is refused.
+- **One record per example, no packing,** so DP-SGD and per-person accounting have a clean example boundary later.
+- **Length bucketing.** Records run from about 20 to 126 tokens, so random batches were 29% padding. Batches are drawn from length-sorted chunks of 50 batches and then shuffled, which removes most of it: 1.3x more tokens per second on CPU.
+- **Models are pinned by commit hash** in the config, not only by name.
+
+Evals during training are teacher-forced and cheap: loss on records of trained and held-out people, the share of shared-rule values (drug, dose, warranty) the model gets right on held-out people, the same for identifiers, and the canary secrets' log-likelihood in bits by insertion count. The attacks run later on saved models.
+
+Measured throughput on a laptop CPU (Intel i7-1265U, 10 threads, fp32, batch 16, clinic seed 0, 1.76M tokens per epoch):
+
+| Model | Mode | Trainable parameters | Tokens/s | Hours per epoch |
+|-------|------|---------------------|----------|-----------------|
+| Pythia-160M | full | 162.3M | 118 | 4.1 |
+| Pythia-160M | LoRA r=16, all linear layers | 2.4M | 188 | 2.6 |
+| Pythia-160M | LoRA, with length bucketing | 2.4M | 249 | 2.0 |
+| SmolLM2-135M | full | 134.5M | 151 | 3.2 |
+| SmolLM2-135M | LoRA r=16 | 4.9M | 189 | 2.6 |
+
+Rows without bucketing were timed before it was added. Each figure is the mean over 25 to 50 steps.
+
 ## Run it
 
 ```bash
@@ -63,6 +86,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 pytest
 python -m memaudit generate --set all --seeds 0 1 2 --people 10000
+python -m memaudit train configs/pilot-pythia160m-lora.json --max-steps 100
 ```
 
 Datasets land in `data/<set>/seed<n>/` (gitignored), with a `manifest.json` holding the config, counts, package versions and a SHA-256 of each file. The same seed gives byte-identical files. Building one set takes about 10 seconds and checking it under a minute.

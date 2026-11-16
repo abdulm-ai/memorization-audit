@@ -1,0 +1,322 @@
+"""Fine-tuning runner: full or LoRA, with exact resume.
+
+One run is one JSON config. Everything a run writes goes in runs/<name>/:
+
+- config.json   the config as run, with its hash
+- log.jsonl     training steps and evals, one JSON object per line
+- ckpt/last.pt  model (trainable weights only), optimiser, scheduler, step
+- final/        the trained model (or LoRA adapter), saved at the last step
+- done.json     written last: steps, active time, throughput
+
+Resume is exact, not approximate. The data order of each epoch is a pure
+function of (seed, epoch), and the checkpoint holds the optimiser and
+scheduler state, so a run killed at step k and resumed reaches the same weights
+as a run that never stopped. A test checks this.
+
+Each training example is one record or one canary copy. There is no packing:
+later stages (DP-SGD, per-person accounting) need a clean example boundary.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import math
+import os
+import random
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+import torch
+
+from .encode import Encoder, HFEncoder
+from .evals import InTrainingEval
+
+# fields that change how long or where a run goes, not what it computes
+NOT_HASHED = {"max_steps", "ckpt_every", "threads", "log_every", "device"}
+
+
+@dataclass
+class TrainConfig:
+    name: str
+    data: str
+    model: str
+    revision: str | None = None
+    mode: str = "full"  # "full" or "lora"
+    lora_r: int = 16
+    lora_alpha: int = 32
+    lora_dropout: float = 0.0
+    lora_targets: str | list[str] = "all-linear"
+    epochs: int = 3
+    batch_size: int = 16
+    lr: float = 5e-5
+    weight_decay: float = 0.0
+    warmup_steps: int = 100
+    max_grad_norm: float = 1.0
+    max_len: int = 256
+    length_bucketing: bool = True
+    seed: int = 0
+    exclude_forget: str | None = None  # e.g. "0.05": train without that forget set (the retrain gold)
+    include_canaries: bool = True
+    eval_every: int = 500
+    eval_records: int = 300
+    ckpt_every: int = 200
+    log_every: int = 25
+    threads: int | None = None
+    device: str = "auto"  # "auto" picks CUDA when there is a GPU
+    max_steps: int | None = None  # stop early (resumable); the schedule still assumes the full run
+
+    @classmethod
+    def load(cls, path: str | Path) -> "TrainConfig":
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        known = {f.name for f in dataclasses.fields(cls)}
+        unknown = set(raw) - known
+        if unknown:
+            raise ValueError(f"unknown config keys: {sorted(unknown)}")
+        return cls(**raw)
+
+    def hash(self) -> str:
+        d = {k: v for k, v in dataclasses.asdict(self).items() if k not in NOT_HASHED}
+        return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
+
+
+# ------------------------------------------------------------------------ data
+
+
+def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict]:
+    data = Path(cfg.data)
+    splits = json.loads((data / "splits.json").read_text(encoding="utf-8"))
+    excluded = set(splits["forget"][cfg.exclude_forget]) if cfg.exclude_forget else set()
+    examples, truncated, kept_people = [], 0, set()
+    with (data / "train.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            t = json.loads(line)
+            if t["pid"] in excluded or (t["cid"] and not cfg.include_canaries):
+                continue
+            if t["pid"]:
+                kept_people.add(t["pid"])
+            ids = enc.encode(t["text"])[0] + [enc.eos_id]
+            if len(ids) > cfg.max_len:
+                ids, truncated = ids[: cfg.max_len], truncated + 1
+            examples.append(ids)
+    info = {
+        "examples": len(examples),
+        "tokens": sum(map(len, examples)),
+        "truncated": truncated,
+        "excluded_people": len(excluded),
+        "member_people": len(kept_people),
+    }
+    return examples, {"info": info, "members": kept_people}
+
+
+def epoch_order(seed: int, epoch: int, n: int) -> list[int]:
+    order = list(range(n))
+    random.Random(f"order:{seed}:{epoch}").shuffle(order)
+    return order
+
+
+def epoch_batches(seed: int, epoch: int, lengths: list[int], batch_size: int, bucket: bool) -> list[list[int]]:
+    """The batches of one epoch, a pure function of (seed, epoch).
+
+    With bucketing, the shuffled order is cut into chunks of 50 batches, each
+    chunk is sorted by length and cut into batches, and the batch order is
+    shuffled. Records run from about 20 to 126 tokens, so random batches are
+    29% padding; bucketing removes most of it. The batch count is the same
+    either way.
+    """
+    order = epoch_order(seed, epoch, len(lengths))
+    if not bucket:
+        return [order[i : i + batch_size] for i in range(0, len(order), batch_size)]
+    chunk = 50 * batch_size
+    batches = []
+    for c in range(0, len(order), chunk):
+        part = sorted(order[c : c + chunk], key=lambda i: lengths[i])
+        batches += [part[i : i + batch_size] for i in range(0, len(part), batch_size)]
+    random.Random(f"batches:{seed}:{epoch}").shuffle(batches)
+    return batches
+
+
+def collate(batch: list[list[int]], pad_id: int) -> dict[str, torch.Tensor]:
+    n = max(map(len, batch))
+    ids = torch.full((len(batch), n), pad_id, dtype=torch.long)
+    mask = torch.zeros((len(batch), n), dtype=torch.long)
+    for i, x in enumerate(batch):
+        ids[i, : len(x)] = torch.tensor(x)
+        mask[i, : len(x)] = 1
+    labels = ids.masked_fill(mask == 0, -100)
+    return {"input_ids": ids, "attention_mask": mask, "labels": labels}
+
+
+# ----------------------------------------------------------------------- model
+
+
+def hf_model(cfg: TrainConfig):
+    from transformers import AutoModelForCausalLM
+
+    return AutoModelForCausalLM.from_pretrained(cfg.model, revision=cfg.revision, torch_dtype=torch.float32)
+
+
+def prepare_model(base, cfg: TrainConfig):
+    if cfg.mode == "full":
+        return base
+    if cfg.mode != "lora":
+        raise ValueError(f"unknown mode {cfg.mode!r}")
+    from peft import LoraConfig, get_peft_model
+
+    lc = LoraConfig(
+        r=cfg.lora_r, lora_alpha=cfg.lora_alpha, lora_dropout=cfg.lora_dropout,
+        target_modules=cfg.lora_targets, task_type="CAUSAL_LM",
+    )
+    return get_peft_model(base, lc)
+
+
+def trainable_state(model) -> dict[str, torch.Tensor]:
+    return {n: p.detach().clone() for n, p in model.named_parameters() if p.requires_grad}
+
+
+def schedule(cfg: TrainConfig, total: int) -> Callable[[int], float]:
+    def f(step: int) -> float:
+        if step < cfg.warmup_steps:
+            return (step + 1) / cfg.warmup_steps
+        return max(0.0, (total - step) / max(1, total - cfg.warmup_steps))
+
+    return f
+
+
+# ------------------------------------------------------------------------ loop
+
+
+class Logger:
+    def __init__(self, path: Path):
+        self.path = path
+
+    def __call__(self, **row) -> None:
+        with self.path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(row) + "\n")
+
+
+def _save(path: Path, obj) -> None:
+    tmp = path.with_suffix(".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def train(
+    cfg: TrainConfig,
+    runs_dir: Path = Path("runs"),
+    encoder: Encoder | None = None,
+    model_factory: Callable[[TrainConfig], torch.nn.Module] | None = None,
+    quiet: bool = False,
+) -> Path:
+    run = Path(runs_dir) / cfg.name
+    (run / "ckpt").mkdir(parents=True, exist_ok=True)
+    cfg_path, ckpt_path = run / "config.json", run / "ckpt" / "last.pt"
+    if cfg_path.exists():
+        old = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if old["hash"] != cfg.hash():
+            raise SystemExit(f"{run} holds a different config (hash {old['hash']}); use a new name")
+    cfg_path.write_text(json.dumps({"hash": cfg.hash(), **dataclasses.asdict(cfg)}, indent=2) + "\n", encoding="utf-8")
+    if (run / "done.json").exists():
+        if not quiet:
+            print(f"{run}: already done")
+        return run
+
+    if cfg.threads:
+        torch.set_num_threads(cfg.threads)
+    torch.manual_seed(cfg.seed)
+    enc = encoder or HFEncoder(cfg.model, cfg.revision)
+    examples, meta = load_examples(cfg, enc)
+    device = torch.device("cuda" if cfg.device == "auto" and torch.cuda.is_available() else
+                          ("cpu" if cfg.device == "auto" else cfg.device))
+    model = prepare_model((model_factory or hf_model)(cfg), cfg).to(device)
+    model.train()
+    params = [p for p in model.parameters() if p.requires_grad]
+    n_train = sum(p.numel() for p in params)
+    n_total = sum(p.numel() for p in model.parameters())
+    opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
+    spe = math.ceil(len(examples) / cfg.batch_size)
+    total = cfg.epochs * spe
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, schedule(cfg, total))
+    evaluator = InTrainingEval(Path(cfg.data), enc, meta["members"], cfg.eval_records, cfg.seed, cfg.max_len)
+    log = Logger(run / "log.jsonl")
+
+    step, active = 0, 0.0
+    if ckpt_path.exists():
+        ck = torch.load(ckpt_path, weights_only=False, map_location=device)
+        missing = set(trainable_state(model)) - set(ck["model"])
+        if missing:
+            raise SystemExit(f"checkpoint is missing {len(missing)} tensors, e.g. {sorted(missing)[0]}")
+        model.load_state_dict(ck["model"], strict=False)
+        opt.load_state_dict(ck["optim"])
+        sched.load_state_dict(ck["sched"])
+        torch.set_rng_state(ck["rng"].cpu())  # only dropout draws from it; kept so resume stays exact if it's on
+        step, active = ck["step"], ck["active_seconds"]
+        log(event="resume", step=step)
+    else:
+        log(event="start", step=0, total_steps=total, steps_per_epoch=spe, trainable_params=n_train,
+            total_params=n_total, torch_threads=torch.get_num_threads(), device=str(device),
+            gpu=torch.cuda.get_device_name(0) if device.type == "cuda" else None, **meta["info"])
+        log(event="eval", step=0, epoch=0.0, **evaluator(model))
+    if not quiet:
+        print(f"{run}: step {step}/{total}, {meta['info']['examples']} examples, {n_train:,} of {n_total:,} params trainable")
+
+    def checkpoint() -> None:
+        _save(ckpt_path, {"step": step, "active_seconds": active, "model": trainable_state(model),
+                      "optim": opt.state_dict(), "sched": sched.state_dict(), "rng": torch.get_rng_state()})
+
+    end = min(total, cfg.max_steps) if cfg.max_steps else total
+    lengths = [len(x) for x in examples]
+    batches_of: dict[int, list[list[int]]] = {}
+    win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
+    try:
+        while step < end:
+            epoch, b = divmod(step, spe)
+            if epoch not in batches_of:
+                batches_of = {epoch: epoch_batches(cfg.seed, epoch, lengths, cfg.batch_size, cfg.length_bucketing)}
+            batch = collate([examples[i] for i in batches_of[epoch][b]], enc.pad_id)
+            batch = {k: v.to(device) for k, v in batch.items()}
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            loss = model(**batch).loss
+            loss.backward()
+            gnorm = torch.nn.utils.clip_grad_norm_(params, cfg.max_grad_norm)
+            opt.step()
+            sched.step()
+            opt.zero_grad(set_to_none=True)
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            active += time.perf_counter() - t0
+            step += 1
+            win_loss += float(loss.detach())
+            win_tok += int(batch["attention_mask"].sum())
+            if step % cfg.log_every == 0 or step == end:
+                dt = time.perf_counter() - win_t
+                n = (step - 1) % cfg.log_every + 1
+                log(event="train", step=step, epoch=round(step / spe, 4), loss=round(win_loss / n, 5),
+                    lr=sched.get_last_lr()[0], grad_norm=round(float(gnorm), 4),
+                    tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1))
+                if not quiet:
+                    print(f"step {step}/{total}  loss {win_loss / n:.4f}  {win_tok / dt:.0f} tok/s")
+                win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
+            if step % cfg.eval_every == 0 or step % spe == 0 or step == total:
+                log(event="eval", step=step, epoch=round(step / spe, 4), **evaluator(model))
+                win_t = time.perf_counter()  # don't count eval time as training time
+            if step % cfg.ckpt_every == 0:
+                checkpoint()
+    except KeyboardInterrupt:
+        checkpoint()
+        log(event="interrupted", step=step)
+        raise
+    checkpoint()
+    if step == total:
+        model.save_pretrained(run / "final")
+        done = {"steps": step, "active_seconds": round(active, 1), "active_hours": round(active / 3600, 3),
+                "tokens_per_epoch": meta["info"]["tokens"],
+                "tokens_per_s": round(meta["info"]["tokens"] * cfg.epochs / max(active, 1e-9), 1)}
+        (run / "done.json").write_text(json.dumps(done, indent=2) + "\n", encoding="utf-8")
+        log(event="done", **done)
+    return run

@@ -1,8 +1,9 @@
 """Command line.
 
-    python -m memaudit generate --set clinic --seed 0
+    python -m memaudit generate --set clinic --seeds 0
     python -m memaudit generate --set all --seeds 0 1 2 --people 10000
     python -m memaudit check data/clinic/seed0
+    python -m memaudit train configs/pilot-full.json [--max-steps 200]
 """
 
 from __future__ import annotations
@@ -44,7 +45,23 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="check a built dataset")
     c.add_argument("dirs", type=Path, nargs="+")
 
+    t = sub.add_parser("train", help="fine-tune from a JSON config (resumes if the run exists)")
+    t.add_argument("config", type=Path)
+    t.add_argument("--max-steps", type=int, help="stop after this many steps in total; resumable")
+    t.add_argument("--threads", type=int)
+    t.add_argument("--runs", type=Path, default=Path("runs"))
+
     a = ap.parse_args(argv)
+    if a.cmd == "train":
+        from .train import TrainConfig, train
+
+        cfg = TrainConfig.load(a.config)
+        if a.max_steps:
+            cfg.max_steps = a.max_steps
+        if a.threads:
+            cfg.threads = a.threads
+        train(cfg, a.runs)
+        return 0
     rc = 0
     if a.cmd == "generate":
         for set_name in SETS if a.set == "all" else [a.set]:
