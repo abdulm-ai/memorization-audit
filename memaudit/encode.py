@@ -18,6 +18,10 @@ class Encoder(Protocol):
         """Token ids and the (start, end) character range of each token, no special tokens."""
         ...
 
+    def decode(self, ids: list[int]) -> str:
+        """Text of the ids, special tokens dropped."""
+        ...
+
 
 class CharEncoder:
     """One token per character. For tests: no download, and the offsets are obvious."""
@@ -28,6 +32,9 @@ class CharEncoder:
 
     def encode(self, text: str) -> tuple[list[int], list[tuple[int, int]]]:
         return [min(ord(c), 255) for c in text], [(i, i + 1) for i in range(len(text))]
+
+    def decode(self, ids: list[int]) -> str:
+        return "".join(chr(i) for i in ids if i < 256)
 
 
 class HFEncoder:
@@ -44,6 +51,9 @@ class HFEncoder:
     def encode(self, text: str) -> tuple[list[int], list[tuple[int, int]]]:
         e = self.tok(text, add_special_tokens=False, return_offsets_mapping=True)
         return e["input_ids"], [tuple(o) for o in e["offset_mapping"]]
+
+    def decode(self, ids: list[int]) -> str:
+        return self.tok.decode(ids, skip_special_tokens=True, clean_up_tokenization_spaces=False)
 
 
 def span_tokens(offsets: list[tuple[int, int]], start: int, end: int) -> list[int]:

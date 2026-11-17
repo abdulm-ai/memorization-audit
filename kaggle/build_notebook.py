@@ -1,7 +1,9 @@
-"""Turn kaggle/pilot.py (cells marked with "# %%") into kaggle/pilot.ipynb.
+"""Turn each kaggle/<name>.py (cells marked with "# %%") into kaggle/<name>.ipynb.
 
 The .py is the source: it can be run and tested directly. The .ipynb is what
-gets uploaded to Kaggle.
+gets uploaded to Kaggle. A cell headed "# %% include: setup.py" is replaced by
+that file's cells (when the .py runs directly, the cell's exec line does the
+same), so every notebook shares one setup.
 
     python kaggle/build_notebook.py
 """
@@ -29,7 +31,22 @@ def build(src: Path, dst: Path) -> None:
                 **({"outputs": [], "execution_count": None} if kind == "code" else {}),
             })
 
+    lines = []
     for line in src.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# %% include:"):
+            lines += (src.parent / line.split(":", 1)[1].strip()).read_text(encoding="utf-8").splitlines()
+            lines.append("# %% (skip)")
+        else:
+            lines.append(line)
+    skipping = False
+    for line in lines:
+        if line == "# %% (skip)":
+            flush()
+            kind, cur, skipping = None, [], True
+            continue
+        if skipping and not line.startswith("# %%"):
+            continue  # the include cell's own exec line
+        skipping = False
         if line.startswith("# %%"):
             flush()
             kind, cur = ("markdown" if "[markdown]" in line else "code"), []
@@ -54,5 +71,6 @@ def build(src: Path, dst: Path) -> None:
 
 if __name__ == "__main__":
     here = Path(__file__).parent
-    build(here / "pilot.py", here / "pilot.ipynb")
+    for name in ("pilot", "attacks"):
+        build(here / f"{name}.py", here / f"{name}.ipynb")
     sys.exit(0)

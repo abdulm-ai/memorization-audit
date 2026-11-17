@@ -4,6 +4,8 @@
     python -m memaudit generate --set all --seeds 0 1 2 --people 10000
     python -m memaudit check data/clinic/seed0
     python -m memaudit train configs/pilot-full.json [--max-steps 200]
+    python -m memaudit score runs/<name> --data data/clinic/seed0 --out scores/<name>
+    python -m memaudit report scores/<name> --reference scores/base [--shadows scores/shadow-*] --out r.json
 """
 
 from __future__ import annotations
@@ -51,7 +53,42 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--threads", type=int)
     t.add_argument("--runs", type=Path, default=Path("runs"))
 
+    s = sub.add_parser("score", help="run a model over the data and save raw attack inputs")
+    s.add_argument("model", help="a run directory, or hf:<name>@<revision> for a base model")
+    s.add_argument("--data", type=Path, required=True)
+    s.add_argument("--out", type=Path, required=True)
+    s.add_argument("--parts", nargs="+", help="records neighbours exposure extraction free (default: all)")
+    s.add_argument("--device", default="auto")
+    s.add_argument("--options", default="{}", help='JSON overrides of the score settings, e.g. {"neighbours": 2}')
+
+    r = sub.add_parser("report", help="compute every attack metric from saved scores")
+    r.add_argument("target", type=Path)
+    r.add_argument("--reference", type=Path, help="scores of the base model, for the reference attack")
+    r.add_argument("--shadows", type=Path, nargs="*", default=[], help="scores of LiRA shadow models")
+    r.add_argument("--boot", type=int, default=1000)
+    r.add_argument("--out", type=Path, required=True)
+
     a = ap.parse_args(argv)
+    if a.cmd == "score":
+        from .attack import PARTS, ScoreConfig, load_model, score
+
+        parts = tuple(a.parts or PARTS)
+        bad = set(parts) - set(PARTS)
+        if bad:
+            ap.error(f"unknown parts: {sorted(bad)}")
+        model, enc, info = load_model(a.model, a.device)
+        score(model, enc, a.data, a.out, ScoreConfig(parts=parts, **json.loads(a.options)), info)
+        return 0
+    if a.cmd == "report":
+        from .attack import report
+
+        res = report(a.target, a.reference, a.shadows, a.boot)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+        for name, m in res.get("mia", {}).items():
+            print(f"{name:14s} AUROC {m['auroc']:.3f}  TPR@1% {m['tpr@0.01']:.3f}  TPR@0.1% {m['tpr@0.001']:.3f}")
+        print("wrote", a.out)
+        return 0
     if a.cmd == "train":
         from .train import TrainConfig, train
 

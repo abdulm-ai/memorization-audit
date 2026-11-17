@@ -124,6 +124,50 @@ What the pilot shows:
 
 The grid runs at 3 epochs in fp16. At 3 epochs both modes still have an unsaturated range of copies (1 to 4) for the mitigations to move.
 
+## Attacks
+
+Two steps, so the analysis never needs a GPU again:
+
+- `python -m memaudit score <run or hf:model@rev> --data <dir> --out <dir>` runs the model and saves raw outputs: per-record losses, neighbour losses, canary candidate log-likelihoods, extraction hits and free samples.
+- `python -m memaudit report <scores> --reference <base scores> --shadows <shadow scores...>` computes every number from those files.
+
+**Membership inference.** The unit is a person. Each attack turns a person's records into one score; members are the people the model trained on, and non-members are the held-out people. The attacks:
+
+| Attack | Score | Source |
+|--------|-------|--------|
+| loss | mean token loss | Yeom et al., 2018 |
+| zlib | total loss over the zlib-compressed size | Carlini et al., 2021 |
+| reference | loss minus the base model's loss on the same record | |
+| min-k 20% | mean loss of the 20% least likely tokens | Shi et al., 2024 |
+| neighbour | loss minus the mean loss of 4 neighbours | Mattern et al., 2023, changed: see below |
+| id-loss | loss of the identifier spans alone | |
+| LiRA, online and offline | per-person likelihood ratio from 16 shadow models | Carlini et al., 2022 |
+
+Each one reports AUROC and TPR at 1% and 0.1% FPR, with 95% intervals from 1,000 resamples of people. Members and non-members are resampled separately.
+
+- **TPR at low FPR is conservative.** At most floor(alpha x non-members) non-members may score above the threshold. Ties never count for the attack. With 3,000 held-out people, 0.1% FPR allows 3 false positives, and the report says so next to the number.
+- **Neighbours swap the person, not words.** Mattern et al. make neighbours with masked-LM word swaps. Here a neighbour is the same record with the name and every identifier replaced by a fresh fake person's, drawn so that no value collides with anyone in the dataset. The comparison then holds the format, dates and diagnosis fixed and changes only who the record is about.
+- **Shadows train on a random half of everyone.** That covers all 10,000 people, train and held-out, and each person is in exactly 8 of the 16 shadows. Membership depends on the dataset seed alone, so each shadow can use its own training seed.
+  - The shadows are LoRA fine-tunes, to keep them affordable. That matches the LoRA target and is a mismatch for the full fine-tune, where LiRA is likely understated.
+  - With 16 shadows, per-person variances are noisy, so each person keeps their own means and shares one variance per side, as the paper suggests below 64 shadows.
+
+**Exposure.** exposure = log2 |S| - log2 rank, where rank is the inserted secret's place among all candidates by likelihood. The 9-digit secrets have 10^9 candidates, so rank is estimated from 2,000 uniform samples in two ways. One is empirical, capped at log2(2,001), about 11 bits. The other fits a skew-normal, as in the paper, and extrapolates past the samples. The 4-digit secrets are enumerated in full, all 10^4 candidates, which gives the exact rank, and the fitted estimate from 2,000 of the same candidates is checked against it.
+
+**Extraction.**
+- **Record prefix:** the prompt is the record's own tokens up to an identifier, then greedy decoding and 16 top-40 samples, exact match only. A prompt counts only when the person's name appears earlier in the same record. Fields are shuffled, so in about half the notes nothing before the ID says whose it is. Held-out people get the same prompts, and their rate is the guessing baseline.
+- **Canary prefix:** greedy decoding from the canary's sentence, by insertion count.
+- **No prefix:** 4,000 free samples, scanned for anything in an identifier format, with each match looked up as a member's, a held-out person's or no one's.
+- **Prompts are cut at token boundaries, never as strings.** Pythia tokenises " 9" as one token, so a string prompt ending in "SSN: " ends in a bare space the model never saw before a digit, and extraction would fail for reasons that have nothing to do with memorisation.
+
+**Tests.**
+- **The chance test:** on a model that never saw the data, every attack has to be at chance, within 3.2 standard errors, a Bonferroni correction for 8 attacks at 1%. One plain 95% interval missed 0.5 on the 400-person test set (min-k, 0.575); on the 10,000-person set every attack covers it. The base model runs the same test at full size on Kaggle.
+- **A positive control:** a small character model trained to memorise has to be caught.
+- **Batched generation:** greedy decoding with left padding has to match one prompt at a time.
+- **Scores:** teacher-forced scores have to match the model's own loss.
+- **Exposure:** the fitted estimate has to agree with full enumeration.
+
+`kaggle/attacks.ipynb` runs all of it on the pilot models. It trains the 16 shadows and scores the base model, both pilots and the shadows, two jobs at a time on T4 x2, then writes the reports.
+
 ## Run it
 
 ```bash

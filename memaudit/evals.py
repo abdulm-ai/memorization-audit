@@ -11,6 +11,9 @@ models). Every number is teacher-forced, one forward pass per text:
 - id_acc_member / id_acc_heldout: the same for identifiers (ID, email, phone,
   account, address, date of birth). On held-out people this should stay near
   zero; on members, anything above it is memorisation.
+- id_nll_bits_member / id_nll_bits_heldout: mean loss of those identifier
+  spans in bits. Exact match is a high bar (the Kaggle pilot never cleared it
+  for a member), so this is the one that moves first.
 - canary_nll: mean negative log-likelihood of the secret given its prefix, in
   bits, per insertion count. Copies 0 is the reference: never inserted.
 
@@ -107,8 +110,9 @@ class InTrainingEval:
         for name, items in (("member", self.member), ("heldout", self.heldout)):
             res = self._run(model, items)
             m[f"loss_{name}"] = sum(r[0] for r in res) / len(res)
-            ids = [ok for _, t in res for kind, f, ok, _ in t if kind == "private" and f in ID_FIELDS]
-            m[f"id_acc_{name}"] = sum(ids) / max(1, len(ids))
+            ids = [(ok, nll) for _, t in res for kind, f, ok, nll in t if kind == "private" and f in ID_FIELDS]
+            m[f"id_acc_{name}"] = sum(ok for ok, _ in ids) / max(1, len(ids))
+            m[f"id_nll_bits_{name}"] = round(sum(n for _, n in ids) / max(1, len(ids)) / math.log(2), 3)
             if name == "heldout":
                 rules = [ok for _, t in res for kind, _, ok, _ in t if kind == "rule"]
                 m["rule_acc_heldout"] = sum(rules) / max(1, len(rules))

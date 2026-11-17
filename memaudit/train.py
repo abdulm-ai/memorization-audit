@@ -37,6 +37,8 @@ from .evals import InTrainingEval
 
 # fields that change how long or where a run goes, not what it computes
 NOT_HASHED = {"max_steps", "ckpt_every", "threads", "log_every", "device"}
+# fields added later: hashed only when set, so older runs keep their hashes
+HASHED_IF_SET = {"shadow_index": None, "shadow_count": 0}
 
 
 @dataclass
@@ -62,6 +64,10 @@ class TrainConfig:
     seed: int = 0
     exclude_forget: str | None = None  # e.g. "0.05": train without that forget set (the retrain gold)
     include_canaries: bool = True
+    # LiRA shadow i of n: trains on a random half of all people (train and held-out), each person in exactly
+    # n/2 shadows. Membership depends on the dataset seed only, so the training seed can vary per shadow.
+    shadow_index: int | None = None
+    shadow_count: int = 0
     eval_every: int = 500
     eval_records: int = 300
     ckpt_every: int = 200
@@ -80,11 +86,41 @@ class TrainConfig:
         return cls(**raw)
 
     def hash(self) -> str:
-        d = {k: v for k, v in dataclasses.asdict(self).items() if k not in NOT_HASHED}
+        d = {k: v for k, v in dataclasses.asdict(self).items()
+             if k not in NOT_HASHED and not (k in HASHED_IF_SET and v == HASHED_IF_SET[k])}
         return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
 
 
 # ------------------------------------------------------------------------ data
+
+
+def shadow_people(data: Path, index: int, count: int) -> set[str]:
+    """The people shadow `index` of `count` trains on."""
+    from .mia import shadow_members
+
+    if count < 2 or count % 2 or not 0 <= index < count:
+        raise ValueError(f"shadow {index} of {count}: need an even count of at least 2")
+    splits = json.loads((data / "splits.json").read_text(encoding="utf-8"))
+    seed = json.loads((data / "manifest.json").read_text(encoding="utf-8"))["config"]["seed"]
+    pids = sorted(splits["train"] + splits["heldout"])
+    return {p for p, ins in shadow_members(pids, seed, count).items() if index in ins}
+
+
+def _stream(cfg: TrainConfig, data: Path):
+    """Training texts as dicts with pid and cid: train.jsonl for a normal run; for a shadow, its people's
+    records from records.jsonl, then the canary copies."""
+    with (data / "train.jsonl").open(encoding="utf-8") as f:
+        train_rows = [json.loads(line) for line in f]
+    if cfg.shadow_index is None:
+        yield from train_rows
+        return
+    keep = shadow_people(data, cfg.shadow_index, cfg.shadow_count)
+    with (data / "records.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            if r["pid"] in keep:
+                yield {"pid": r["pid"], "cid": None, "text": r["text"]}
+    yield from (t for t in train_rows if t["cid"])
 
 
 def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict]:
@@ -92,17 +128,15 @@ def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict
     splits = json.loads((data / "splits.json").read_text(encoding="utf-8"))
     excluded = set(splits["forget"][cfg.exclude_forget]) if cfg.exclude_forget else set()
     examples, truncated, kept_people = [], 0, set()
-    with (data / "train.jsonl").open(encoding="utf-8") as f:
-        for line in f:
-            t = json.loads(line)
-            if t["pid"] in excluded or (t["cid"] and not cfg.include_canaries):
-                continue
-            if t["pid"]:
-                kept_people.add(t["pid"])
-            ids = enc.encode(t["text"])[0] + [enc.eos_id]
-            if len(ids) > cfg.max_len:
-                ids, truncated = ids[: cfg.max_len], truncated + 1
-            examples.append(ids)
+    for t in _stream(cfg, data):
+        if t["pid"] in excluded or (t["cid"] and not cfg.include_canaries):
+            continue
+        if t["pid"]:
+            kept_people.add(t["pid"])
+        ids = enc.encode(t["text"])[0] + [enc.eos_id]
+        if len(ids) > cfg.max_len:
+            ids, truncated = ids[: cfg.max_len], truncated + 1
+        examples.append(ids)
     info = {
         "examples": len(examples),
         "tokens": sum(map(len, examples)),
