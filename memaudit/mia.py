@@ -120,12 +120,21 @@ def neighbour_texts(record: dict, fakes: list) -> list[str]:
 
 def neighbour_nll(scorer: Scorer, enc: Encoder, records: list[dict], data_dir: Path, k: int, seed: int,
                   max_len: int = 256) -> np.ndarray:
-    """Mean token loss of k neighbours per record, shape (records, k)."""
+    """Mean token loss of k neighbours per record, shape (records, k).
+
+    A record's k neighbours differ from each other and from everyone in the
+    dataset, but values are reused across records: 4 neighbours for each of
+    30,000 records would need more phone numbers than the format has (80,000).
+    """
     fac = fresh_people(data_dir, seed, records[0]["set"] if records else "clinic")
     seqs = []
     for r in records:
-        for t in neighbour_texts(r, [fac.person() for _ in range(k)]):
+        fakes = [fac.person() for _ in range(k)]
+        for t in neighbour_texts(r, fakes):
             seqs.append((enc.encode(t)[0] + [enc.eos_id])[:max_len])
+        for f in fakes:  # free this record's values again; the dataset's stay taken
+            for fld in UNIQUE_FIELDS:
+                fac.seen[fld].discard(getattr(f, fld))
     lps = scorer.logprobs(seqs)
     return np.array([float(-lp.mean()) for lp in lps]).reshape(len(records), k)
 

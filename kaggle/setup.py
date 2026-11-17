@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # NOTEBOOK_TEST=1 runs everything small on CPU, to test a notebook off Kaggle
 TEST = os.environ.get("NOTEBOOK_TEST") == "1"
@@ -46,11 +46,14 @@ def sh(*cmd: str, cwd=None, gpu: int | None = None, tag: str = "") -> None:
     with _print_lock:
         print(f"{pre}$", " ".join(cmd), flush=True)
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    tail: list[str] = []
     for line in p.stdout:
+        tail = (tail + [line])[-25:]
         with _print_lock:
             print(pre + line, end="", flush=True)
     if p.wait() != 0:
-        raise RuntimeError(f"{pre}failed with exit code {p.returncode}: {' '.join(cmd)}")
+        # the command's own last lines, so the error at the end of the log says why
+        raise RuntimeError(f"{pre}failed with exit code {p.returncode}: {' '.join(cmd)}\n" + "".join(tail))
 
 
 def gpus() -> list[int | None]:
@@ -64,20 +67,32 @@ def run_parallel(jobs: list[tuple[str, list[str]]]) -> None:
     """Run (tag, command) jobs, one per GPU at a time. Stops at the first failure."""
     free = list(gpus())
     lock = threading.Lock()
+    failed = threading.Event()
 
     def work(job):
         tag, cmd = job
+        if failed.is_set():
+            return
         with lock:
             g = free.pop()
         try:
             sh(*cmd, gpu=g, tag=f"{tag} gpu{g}" if g is not None else tag)
+        except BaseException:
+            failed.set()
+            raise
         finally:
             with lock:
                 free.append(g)
 
-    with ThreadPoolExecutor(max_workers=len(free)) as ex:
-        for f in [ex.submit(work, j) for j in jobs]:
+    ex = ThreadPoolExecutor(max_workers=len(free))
+    futures = [ex.submit(work, j) for j in jobs]
+    try:
+        for f in as_completed(futures):
             f.result()
+    except BaseException:
+        ex.shutdown(wait=True, cancel_futures=True)  # queued jobs never start; running ones finish
+        raise
+    ex.shutdown(wait=True)
 
 
 # %% GPU

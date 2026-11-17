@@ -144,6 +144,23 @@ def test_neighbours_keep_the_record_and_change_the_person(data):
         assert not any(v in t for v in real if len(v) > 6)
 
 
+def test_neighbours_reuse_values_across_records(data, monkeypatch):
+    # 4 neighbours for each of 30,000 records is 120,000 people, more phone numbers than the format has
+    # (80,000). So each record's neighbours are freed again afterwards; only the dataset's values stay taken.
+    records = mia.load_jsonl(data / "records.jsonl")[:50]
+    fac = mia.fresh_people(data, seed=0, set_name="clinic")
+    before = {f: len(v) for f, v in fac.seen.items()}
+    monkeypatch.setattr(mia, "fresh_people", lambda *a: fac)
+
+    class Stub:
+        def logprobs(self, seqs):
+            return [np.zeros(len(s) - 1) for s in seqs]
+
+    nb = mia.neighbour_nll(Stub(), ENC, records, data, k=4, seed=0)
+    assert nb.shape == (50, 4)
+    assert {f: len(v) for f, v in fac.seen.items()} == before
+
+
 def test_free_text_scan(data):
     people = {p["pid"]: p for p in mia.load_jsonl(data / "people.jsonl")}
     canaries = mia.load_jsonl(data / "canaries.jsonl")
