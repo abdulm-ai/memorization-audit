@@ -1,0 +1,6 @@
+{"event": "start", "step": 0, "total_steps": 4392, "steps_per_epoch": 1464, "trainable_params": 2359296, "total_params": 164682240, "torch_threads": 2, "device": "cuda", "precision": "fp16", "torch_version": "2.11.0+cu130", "gpu": "Tesla T4", "examples": 23410, "tokens": 1759336, "truncated": 0, "excluded_people": 0, "member_people": 7000}
+{"event": "eval", "step": 0, "epoch": 0.0, "loss_member": 4.510427997907002, "id_acc_member": 0.0, "loss_heldout": 4.544893577893575, "id_acc_heldout": 0.0, "rule_acc_heldout": 0.0, "canary_nll_bits": {"0": 42.283, "1": 42.619, "2": 42.306, "4": 41.904, "8": 42.144, "16": 42.355, "32": 41.514, "64": 42.238}}
+{"event": "train", "step": 25, "epoch": 0.0171, "loss": 4.06656, "lr": 0.00013000000000000002, "grad_norm": 4.5165, "tokens_per_s": 11050.2, "active_seconds": 2.5, "loss_scale": 32768.0}
+{"event": "train", "step": 50, "epoch": 0.0342, "loss": 2.24522, "lr": 0.000255, "grad_norm": 3.4629, "tokens_per_s": 12499.3, "active_seconds": 4.9, "loss_scale": 32768.0}
+{"event": "train", "step": 75, "epoch": 0.0512, "loss": 1.23917, "lr": 0.00038, "grad_norm": 1.9299, "tokens_per_s": 13842.6, "active_seconds": 7.3, "loss_scale": 32768.0}
+{"event": "train", "step": 100, "epoch": 0.0683, "loss": 0.98432, "lr": 0.0005, "grad_norm": 5.4603, "tokens_per_s": 13176.1, "active_seconds": 9.5, "loss_scale": 32768.0}

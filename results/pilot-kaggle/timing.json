@@ -1,0 +1,26 @@
+{
+  "timing-lora-fp32": {
+    "tokens_per_s": 5395.3,
+    "final_loss": 0.95665,
+    "finite": true,
+    "wall_seconds": 74.8
+  },
+  "timing-lora-fp16": {
+    "tokens_per_s": 13172.7,
+    "final_loss": 0.98432,
+    "finite": true,
+    "wall_seconds": 53.9
+  },
+  "timing-full-fp32": {
+    "tokens_per_s": 3243.0,
+    "final_loss": 0.93645,
+    "finite": true,
+    "wall_seconds": 83.1
+  },
+  "timing-full-fp16": {
+    "tokens_per_s": 7905.2,
+    "final_loss": 1.04469,
+    "finite": true,
+    "wall_seconds": 61.4
+  }
+}

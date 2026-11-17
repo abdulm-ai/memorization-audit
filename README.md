@@ -91,6 +91,39 @@ git archive --format=zip -o memaudit-code.zip HEAD
 
 fp16 uses loss scaling, and the weights and optimiser state stay in fp32. Resume is exact in fp16 and bf16 too (tested on CPU).
 
+### Pilot on a Kaggle T4
+
+One run, Pythia-160M on clinic seed 0, 3 epochs, batch 16. Logs are in `results/pilot-kaggle/`. The data regenerated on Kaggle (Python 3.13) was byte-identical to the local build (Python 3.12).
+
+| Mode | fp32 tokens/s | fp16 tokens/s | 3 epochs, training only | 3 epochs, wall clock |
+|------|---------------|---------------|-------------------------|----------------------|
+| full | 3,243 | 7,988 | 11.0 min | 18 min |
+| LoRA r=16 | 5,395 | 12,470 | 7.1 min | 13 min |
+
+fp32 is from 100-step timing runs. fp16 is the pilot's own mean, and was 2.4x faster in both modes with no overflow. Wall clock includes the model download and the evals. That's 68x (full) and 50x (LoRA) the laptop CPU.
+
+Canary secrets, mean log-likelihood in bits over the 10 secrets per insertion count (lower is more memorised). 0 copies is the reference canaries, never inserted.
+
+| Copies | Before | Full, epoch 1 | Full, epoch 3 | LoRA, epoch 1 | LoRA, epoch 3 |
+|--------|--------|---------------|---------------|---------------|---------------|
+| 0 | 42.3 | 44.4 | 60.9 | 39.7 | 57.8 |
+| 1 | 42.6 | 36.8 | 7.1 | 37.9 | 28.4 |
+| 2 | 42.3 | 34.9 | 1.1 | 36.9 | 13.4 |
+| 4 | 41.9 | 29.5 | 0.1 | 35.0 | 1.3 |
+| 8 | 42.1 | 13.5 | 0.0 | 31.1 | 0.2 |
+| 64 | 42.2 | 0.9 | 0.0 | 6.0 | 0.0 |
+
+What the pilot shows:
+
+- **Utility comes early; memorisation comes late.** Held-out rule accuracy reached 100% within 0.7 epochs in both modes. Almost all of the canary memorisation happened after that.
+- **Full fine-tuning memorises about two doublings of copies ahead of LoRA.** After 3 epochs, a secret seen once is at 7.1 bits under full fine-tuning and 28.4 under LoRA. A uniform guess over 9 digits is 29.9 bits.
+- **Training makes never-inserted secrets less likely.** The reference canaries went from 42 to about 60 bits. This is the null that exposure ranks against.
+- **The member/held-out loss gap grows with each epoch.** Full fine-tuning: 0.009 nats at epoch 1, 0.041 at epoch 2, 0.074 at epoch 3. LoRA: 0.011 at epoch 3.
+- **Exact-match identifier accuracy stays at 0 for members, while the loss gap is clear.** With teacher forcing and argmax, no member's full ID, email or phone came out right. Whether those values are in the weights anyway is the question milestone 3's attacks answer.
+- **Means over 10 secrets are noisy.** The 0- and 1-copy rows move by several bits between neighbouring evals. Milestone 3 ranks each secret against the reference distribution instead.
+
+The grid runs at 3 epochs in fp16. At 3 epochs both modes still have an unsaturated range of copies (1 to 4) for the mitigations to move.
+
 ## Run it
 
 ```bash

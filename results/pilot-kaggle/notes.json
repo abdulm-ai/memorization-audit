@@ -1,0 +1,5 @@
+[
+  "pilots run in fp16",
+  "kaggle-pilot-pythia160m-lora-fp16: 0.22 wall hours",
+  "kaggle-pilot-pythia160m-full-fp16: 0.3 wall hours"
+]
