@@ -18,8 +18,23 @@ from __future__ import annotations
 
 import numpy as np
 import torch
+from transformers import LogitsProcessor, LogitsProcessorList
 
 from .encode import Encoder
+
+
+class NonFinite(Exception):
+    """A NaN or +inf in the logits: half precision overflowed somewhere in the model."""
+
+
+class _CheckFinite(LogitsProcessor):
+    """A logits processor that stops generation before sampling from NaN or +inf (which on CUDA is an
+    unrecoverable device-side assert). -inf is fine: top-k filtering puts it there on purpose."""
+
+    def __call__(self, input_ids, scores):
+        if bool(torch.isnan(scores).any() | torch.isposinf(scores).any()):
+            raise NonFinite
+        return scores
 
 
 class Scorer:
@@ -29,6 +44,9 @@ class Scorer:
         self.tokens_per_batch, self.max_batch = tokens_per_batch, max_batch
         cuda = self.device.type == "cuda"
         self.amp = torch.autocast("cuda", dtype=torch.float16) if cuda else torch.autocast("cpu", enabled=False)
+        self.fp32 = torch.autocast(self.device.type, enabled=False)
+        # batches redone in fp32 because fp16 gave a NaN or inf (SmolLM2's large activations can overflow)
+        self.fallbacks = {"logprobs": 0, "generate": 0}
 
     def _batches(self, lengths: list[int]) -> list[list[int]]:
         """Indices grouped by similar length, each batch under the token budget."""
@@ -59,13 +77,21 @@ class Scorer:
                 ids[r, : len(seqs[i])] = torch.tensor(seqs[i])
                 mask[r, : len(seqs[i])] = 1
             ids, mask = ids.to(self.device), mask.to(self.device)
-            with self.amp:
-                logits = self.model(input_ids=ids, attention_mask=mask).logits
-            logits = logits[:, :-1].float()
-            tgt = ids[:, 1:]
-            lp = (logits.gather(-1, tgt[..., None])[..., 0] - torch.logsumexp(logits, -1)).cpu().numpy()
+            rows = None
+            for ctx in (self.amp, self.fp32):
+                with ctx:
+                    logits = self.model(input_ids=ids, attention_mask=mask).logits
+                logits = logits[:, :-1].float()
+                tgt = ids[:, 1:]
+                lp = (logits.gather(-1, tgt[..., None])[..., 0] - torch.logsumexp(logits, -1)).cpu().numpy()
+                rows = [lp[r, : len(seqs[i]) - 1].astype(np.float64) for r, i in enumerate(idx)]
+                if all(np.isfinite(x).all() for x in rows):
+                    break
+                if ctx is self.fp32:
+                    raise NonFinite("log-probabilities are not finite even in fp32")
+                self.fallbacks["logprobs"] += 1
             for r, i in enumerate(idx):
-                out[i] = lp[r, : len(seqs[i]) - 1].astype(np.float64)
+                out[i] = rows[r]
         if was:
             self.model.train()
         return out  # type: ignore[return-value]
@@ -95,13 +121,21 @@ class Scorer:
                 mask[r, n - len(p) :] = 1
             ids, mask = ids.to(self.device), mask.to(self.device)
             kw = dict(do_sample=False) if top_k is None else dict(do_sample=True, top_k=top_k, temperature=1.0)
-            torch.manual_seed(seed * 1_000_003 + b)
-            with self.amp:
-                gen = self.model.generate(
-                    input_ids=ids, attention_mask=mask, max_new_tokens=max_new,
-                    num_return_sequences=samples if top_k is not None else 1,
-                    pad_token_id=self.enc.pad_id, eos_token_id=self.enc.eos_id, **kw,
-                )
+            for ctx in (self.amp, self.fp32):
+                torch.manual_seed(seed * 1_000_003 + b)  # the same draws if the batch is redone in fp32
+                try:
+                    with ctx:
+                        gen = self.model.generate(
+                            input_ids=ids, attention_mask=mask, max_new_tokens=max_new,
+                            num_return_sequences=samples if top_k is not None else 1,
+                            pad_token_id=self.enc.pad_id, eos_token_id=self.enc.eos_id,
+                            logits_processor=LogitsProcessorList([_CheckFinite()]), **kw,
+                        )
+                    break
+                except NonFinite:
+                    if ctx is self.fp32:
+                        raise NonFinite("generation logits are not finite even in fp32") from None
+                    self.fallbacks["generate"] += 1
             new = gen[:, n:].cpu().tolist()
             k = samples if top_k is not None else 1
             for r, i in enumerate(idx):

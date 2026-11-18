@@ -30,12 +30,13 @@ SEEDS = (0, 1, 2)
 SHADOWS_MAIN = 16  # Pythia-160M, every set and seed
 SHADOWS_OTHER = 8  # the other models, seed 0 only
 
-# guessed minutes on one T4: (train full, train LoRA, score all parts, score records only, train one shadow)
+# minutes on one T4: (train full, train LoRA, score all parts, score records only, train one shadow). Guesses,
+# except SmolLM2-360M LoRA training and scoring, measured in part 1 (LoRA ran at about 3,800 tokens a second)
 MINUTES = {
     "pythia160m": (18, 13, 22, 2, 6),
     "smollm135m": (20, 15, 26, 2, 7),
     "pythia410m": (45, 33, 52, 4, 15),
-    "smollm360m": (45, 33, 56, 4, 15),
+    "smollm360m": (45, 100, 70, 4, 15),
 }
 
 

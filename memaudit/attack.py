@@ -92,12 +92,22 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
     canaries = mia.load_jsonl(data_dir / "canaries.jsonl")
     scorer = Scorer(model, enc, tokens_per_batch=cfg.tokens_per_batch, gen_batch=cfg.gen_batch)
     timings = {}
+    failed: dict[str, str] = {}
 
     def step(name: str, fn) -> None:
+        """One part. A part that fails is recorded and the others still run, so one bad part doesn't lose the
+        rest of a model that took an hour to train and score."""
         if name not in cfg.parts:
             return
         t = time.perf_counter()
-        fn()
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            import traceback
+
+            traceback.print_exc()
+            failed[name] = f"{type(e).__name__}: {e}"
+            return
         timings[name] = round(time.perf_counter() - t, 1)
         if not quiet:
             print(f"{out.name}: {name} in {timings[name]}s", flush=True)
@@ -141,8 +151,11 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
     step("extraction", do_extraction)
     step("free", do_free)
     meta = {"data": str(data_dir), "data_sha256": json.loads((data_dir / "manifest.json").read_text())["sha256"],
-            "score_config": asdict(cfg), "seconds": timings, **(info or {})}
+            "score_config": asdict(cfg), "seconds": timings, "fp32_fallbacks": scorer.fallbacks,
+            **({"failed_parts": failed} if failed else {}), **(info or {})}
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    if failed:
+        raise RuntimeError(f"{out.name}: parts failed: {failed}")
     return out
 
 
@@ -238,7 +251,9 @@ def report(target: Path, reference: Path | None = None, shadows: list[Path] = ()
                                   ("exposure_fit", "exposure_empirical", "exposure_exact", "secret_bits")
                                   if any(k in r for r in rs)}
                          for c, rs in sorted(by.items())}
-        pairs = [(r["exposure_fit"], r["exposure_exact"]) for r in rows if "exposure_exact" in r]
+        # only enumerated canaries test the fit: rank 1 by "p > 1/2" sits at the cap for both
+        pairs = [(r["exposure_fit"], r["exposure_exact"]) for r in rows
+                 if "exposure_exact" in r and r.get("exact_by", "enumeration") == "enumeration"]
         if pairs:
             fit, exact = map(np.array, zip(*pairs))
             ex["fit_vs_exact"] = {"n": len(pairs), "mean_abs_error_bits": float(np.abs(fit - exact).mean()),

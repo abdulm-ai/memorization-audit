@@ -119,16 +119,23 @@ def run(scorer: Scorer, enc: Encoder, canaries: list[dict], samples: int = 2000,
         mine = float(secret_bits(scorer, enc, [c["text"]], start, end)[0])
         rng = random.Random(f"exposure:{seed}:{c['cid']}")
         row = {"cid": c["cid"], "group": c["group"], "copies": c["copies"], "digits": digits, "secret_bits": mine}
-        if c["group"] == "small" and enumerate_small:
-            if c["copies"] == 0:
-                if refs_done >= enumerate_refs:
-                    continue
-                refs_done += 1
+        small = c["group"] == "small" and enumerate_small
+        if small and c["copies"] == 0:
+            if refs_done >= enumerate_refs:
+                continue
+            refs_done += 1
+        if small and mine >= 1.0:
             cands = [f"{i:0{digits}d}" for i in range(space) if f"{i:0{digits}d}" != c["secret"]]
             bits = secret_bits(scorer, enc, [c["prefix"] + s + tail for s in cands], start, end)
             row["exposure_exact"] = exact_exposure(mine, bits, space)
+            row["exact_by"] = "enumeration"
             sub = bits[np.array(rng.sample(range(len(bits)), min(samples, len(bits))))]
         else:
+            if small:
+                # p(secret) > 1/2: the candidates are disjoint continuations, so their probabilities sum to at
+                # most 1 and no other can beat it. Rank 1 is certain without scoring the other 9,999.
+                row["exposure_exact"] = math.log2(space)
+                row["exact_by"] = "p > 1/2"
             cands = set()
             while len(cands) < min(samples, space - 1):
                 s = f"{rng.randrange(space):0{digits}d}"

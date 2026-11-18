@@ -111,6 +111,76 @@ def test_greedy_batched_matches_one_at_a_time():
     assert together[1][0] == [t for t in ids[len(prompts[1]):]][: len(together[1][0])]
 
 
+def test_overflow_in_half_precision_is_redone_in_fp32():
+    """SmolLM2 fine-tunes gave NaN logits in fp16 on Kaggle. Simulate it: NaN whenever the fast context is on."""
+    state = {"half": False}
+
+    class Overflowing(GPTNeoXForCausalLM):
+        def forward(self, *a, **kw):
+            out = super().forward(*a, **kw)
+            if state["half"]:
+                out.logits = out.logits.clone()
+                out.logits[..., 5] = float("nan")
+            return out
+
+    base = tiny(2)
+    model = Overflowing(base.config).eval()
+    model.load_state_dict(base.state_dict())
+
+    class FakeHalf:  # reusable, like torch.autocast
+        def __enter__(self):
+            state["half"] = True
+
+        def __exit__(self, *exc):
+            state["half"] = False
+
+    clean, s = Scorer(base, ENC, gen_batch=4), Scorer(model, ENC, gen_batch=4)
+    s.amp = FakeHalf()
+    prompts = [ENC.encode(t)[0] for t in ["Patient: Ann", "SSN: 9", "Plan: start"]]
+    seqs = [p + [ENC.eos_id] for p in prompts]
+    for a, b in zip(s.logprobs(seqs), clean.logprobs(seqs)):
+        np.testing.assert_allclose(a, b, rtol=1e-6)
+    assert s.fallbacks["logprobs"] == 1
+    assert s.generate(prompts, 8) == clean.generate(prompts, 8)  # greedy
+    assert s.generate(prompts, 8, samples=2, top_k=5, seed=3) == clean.generate(prompts, 8, samples=2, top_k=5, seed=3)
+    assert s.fallbacks["generate"] == 3  # 1 greedy batch, 2 sampled (2 prompts x 2 draws per batch of 4)
+
+
+def test_exposure_skips_enumeration_when_the_secret_is_over_half(monkeypatch):
+    """A 4-digit secret with p > 1/2 is rank 1 for certain, so its 9,999 rivals aren't scored."""
+    calls = []
+
+    def fake_bits(scorer, enc, texts, start, end):
+        calls.append(len(texts))
+        if len(texts) == 1:  # the secret itself: under 1 bit for "known", 15 for "unknown"
+            return np.array([0.4 if "known" in texts[0] and "unknown" not in texts[0] else 15.0])
+        return np.random.default_rng(len(calls)).normal(13.3, 1.0, len(texts))
+
+    monkeypatch.setattr(exposure, "secret_bits", fake_bits)
+    canaries = [{"cid": n, "group": "small", "copies": 4, "digits": 4, "prefix": f"{n} code: ", "secret": "1234",
+                 "text": f"{n} code: 1234."} for n in ("known", "unknown")]
+    rows, arrays = exposure.run(None, ENC, canaries, samples=50)
+    known, unknown = rows
+    assert known["exact_by"] == "p > 1/2" and known["exposure_exact"] == pytest.approx(math.log2(10**4))
+    assert unknown["exact_by"] == "enumeration" and unknown["exposure_exact"] < 2
+    assert calls == [1, 50, 1, 9999] and len(arrays["known"]) == 50
+
+
+def test_a_failed_part_keeps_the_others(data, tmp_path, monkeypatch):
+    """One part failing (as free sampling did on Kaggle) still writes the other parts and a meta that says so."""
+    def broken(*a, **kw):
+        raise ValueError("probability tensor contains either inf, nan or element < 0")
+
+    monkeypatch.setattr(extraction, "prefix_free", broken)
+    out = tmp_path / "t"
+    with pytest.raises(RuntimeError, match="free"):
+        score(tiny(0), ENC, data, out, ScoreConfig(parts=("records", "free"), free_samples=2), quiet=True)
+    meta = json.loads((out / "meta.json").read_text())
+    assert set(meta["failed_parts"]) == {"free"} and "records" in meta["seconds"]
+    assert meta["fp32_fallbacks"] == {"logprobs": 0, "generate": 0}
+    assert "loss" in report(out, boot=20)["mia"]
+
+
 def test_prompts_stop_at_the_token_before_the_value(data):
     records = mia.load_jsonl(data / "records.jsonl")
     people = {p["pid"]: p for p in mia.load_jsonl(data / "people.jsonl")}

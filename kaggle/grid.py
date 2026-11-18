@@ -54,23 +54,25 @@ notes.append(f"part {PART}")
 
 
 def earlier(job) -> pathlib.Path | None:
-    """The job's scores from an attached earlier run of this part, if any."""
+    """The job's scores from an attached earlier run of this part, if any and if every part of it was scored."""
     for meta in INPUT.rglob(f"scores/{job.name}/meta.json"):
-        return meta.parent
+        if "failed_parts" not in json.loads(meta.read_text(encoding="utf-8")):
+            return meta.parent
     return None
 
 
 timings = {}
 
 
-def run_job(job) -> list[list[str]]:
-    """The commands for one job: train (targets and shadows), score, delete the weights."""
+def run_job(job) -> tuple[list[list[str]], list[str] | None]:
+    """The commands for one job: train (targets and shadows) and score; then the tidy step, which keeps the logs
+    and deletes the weights, and runs even if training or scoring failed."""
     data = str(DATASETS[(job.set, job.seed)])
     out = str(SCORES / job.name)
     py = [sys.executable, "-m", "memaudit"]
     if job.kind == "base":
         parts = ["--parts", "records"] if job.records_only else []
-        return [py + ["score", job.hf_spec, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts]]
+        return [py + ["score", job.hf_spec, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts]], None
     cfg = job.train_config(data)
     if TEST:
         cfg.update(epochs=1, eval_records=10, warmup_steps=5, precision="fp32")
@@ -81,9 +83,9 @@ def run_job(job) -> list[list[str]]:
     tidy = (f"import shutil, pathlib; r = pathlib.Path(r'{run}'); d = pathlib.Path(r'{RESULTS}') / 'runs' / r.name; "
             "d.mkdir(parents=True, exist_ok=True); [shutil.copy(r / f, d / f) for f in "
             "('config.json', 'log.jsonl', 'done.json') if (r / f).exists()]; shutil.rmtree(r)")
-    return [py + ["train", str(path), "--runs", str(RUNS)],
-            py + ["score", run, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts],
-            [sys.executable, "-c", tidy]]
+    return ([py + ["train", str(path), "--runs", str(RUNS)],
+             py + ["score", run, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts]],
+            [sys.executable, "-c", tidy])
 
 
 # %% Run the jobs, two at a time, packaging the results after each one
@@ -100,11 +102,11 @@ for j in jobs:
         todo.append(j)
 
 
-def work(j) -> list[list[str]]:
+def work(j):
     elapsed = (time.time() - START) / 60
     if elapsed + 1.5 * j.minutes > LIMIT_MINUTES:  # wouldn't finish in this session
         skipped.append(j.name)
-        return []
+        return [], None
     return run_job(j)
 
 
@@ -119,49 +121,59 @@ def package() -> None:
         zip_results()
 
 
+MAX_FAILURES = 3  # more than this and something is broken for every job: stop launching new ones
+failures: dict[str, str] = {}
+
+
 def run_jobs(todo) -> None:
-    """Like run_parallel, but each job is a list of commands, timed, and the results are packaged after each."""
+    """Like run_parallel, but each job is a list of commands, timed, and the results are packaged after each.
+    A failed job is recorded and the others still run; after MAX_FAILURES no new job starts."""
     free = list(gpus())
     lock = threading.Lock()
-    failed = threading.Event()
 
     def one(j):
-        if failed.is_set():
-            return
-        cmds = work(j)
+        with lock:
+            if len(failures) >= MAX_FAILURES:
+                skipped.append(j.name)
+                return
+        cmds, tidy = work(j)
         if not cmds:
             return
         with lock:
             g = free.pop()
+        tag = f"{j.name} gpu{g}" if g is not None else j.name
         t = time.time()
         try:
             for cmd in cmds:
-                sh(*cmd, gpu=g, tag=f"{j.name} gpu{g}" if g is not None else j.name)
+                sh(*cmd, gpu=g, tag=tag)
             timings[j.name] = {"minutes": round((time.time() - t) / 60, 1), "guessed": j.minutes}
-            package()
-        except BaseException:
-            failed.set()
-            raise
-        finally:
+        except Exception as e:  # noqa: BLE001
             with lock:
-                free.append(g)
+                failures[j.name] = str(e).splitlines()[0][:300]
+            timings[j.name] = {"minutes": round((time.time() - t) / 60, 1), "guessed": j.minutes, "failed": True}
+            print(f"FAILED: {j.name}, carrying on with the other jobs", flush=True)
+        finally:
+            try:
+                if tidy:
+                    sh(*tidy, gpu=g, tag=tag)
+            finally:
+                with lock:
+                    free.append(g)
+                package()
 
-    ex = ThreadPoolExecutor(max_workers=len(free))
-    futures = [ex.submit(one, j) for j in todo]
-    try:
-        for f in as_completed(futures):
+    with ThreadPoolExecutor(max_workers=len(free)) as ex:
+        for f in as_completed([ex.submit(one, j) for j in todo]):
             f.result()
-    except BaseException:
-        ex.shutdown(wait=True, cancel_futures=True)
-        package()
-        raise
-    ex.shutdown(wait=True)
 
 
 run_jobs(todo)
+if failures:
+    notes.append(f"failed: {failures}")
+    print("FAILED:", *failures, sep="\n  ")
 if skipped:
-    notes.append(f"not run, out of time: {skipped}. Run this part again with this output attached.")
-    print("NOT RUN, out of time:", skipped)
+    why = "out of time" if len(failures) < MAX_FAILURES else f"stopped after {MAX_FAILURES} failures"
+    notes.append(f"not run, {why}: {skipped}. Run this part again with this output attached.")
+    print(f"NOT RUN, {why}:", skipped)
 
 # %% Reports: every attack, from the saved scores (CPU)
 def do_reports():
@@ -190,5 +202,8 @@ package()
 # %% Tidy up: the data is regenerable from the seed, so it isn't kept in the output
 shutil.rmtree(CODE / "data", ignore_errors=True)
 package()
-print("done." + (f" {len(skipped)} jobs didn't fit; run this part again with this output attached." if skipped else "")
+print("done." + (f" {len(skipped)} jobs didn't run; run this part again with this output attached." if skipped else "")
       + " Download results.zip from the Output tab.")
+if failures:
+    # the output is saved either way; failing the run makes it show as failed on Kaggle
+    raise RuntimeError(f"{len(failures)} jobs failed: {failures}")
