@@ -160,13 +160,68 @@ Each one reports AUROC and TPR at 1% and 0.1% FPR, with 95% intervals from 1,000
 - **Prompts are cut at token boundaries, never as strings.** Pythia tokenises " 9" as one token, so a string prompt ending in "SSN: " ends in a bare space the model never saw before a digit, and extraction would fail for reasons that have nothing to do with memorisation.
 
 **Tests.**
-- **The chance test:** on a model that never saw the data, every attack has to be at chance, within 3.2 standard errors, a Bonferroni correction for 8 attacks at 1%. One plain 95% interval missed 0.5 on the 400-person test set (min-k, 0.575); on the 10,000-person set every attack covers it. The base model runs the same test at full size on Kaggle.
+- **The chance test:** on a model that never saw the data, every attack has to be at chance, within 3.2 standard errors, a Bonferroni correction for 8 attacks at 1%. One plain 95% interval missed 0.5 on the 400-person test set (min-k, 0.575); on the 10,000-person set every attack covers it. The base model passed the same test at full size on Kaggle (below).
 - **A positive control:** a small character model trained to memorise has to be caught.
 - **Batched generation:** greedy decoding with left padding has to match one prompt at a time.
 - **Scores:** teacher-forced scores have to match the model's own loss.
 - **Exposure:** the fitted estimate has to agree with full enumeration.
 
 `kaggle/attacks.ipynb` runs all of it on the pilot models. It trains the 16 shadows and scores the base model, both pilots and the shadows, two jobs at a time on T4 x2, then writes the reports.
+
+### Attacks on the Kaggle pilots
+
+The two 3-epoch Pythia-160M pilots (clinic seed 0, 7,000 members, 3,000 held out) and the base model they started from. Reports, shadow logs and timings are in `results/attacks-kaggle/`. The data regenerated on Kaggle was byte-identical to the local build again.
+
+**Membership inference**, by person. AUROC, then TPR at 1% and 0.1% FPR:
+
+| Attack | Base | Full | Full TPR@1% | Full TPR@0.1% | LoRA | LoRA TPR@1% | LoRA TPR@0.1% |
+|--------|------|------|-------------|---------------|------|-------------|---------------|
+| loss | 0.510 | 0.652 | 2.8% | 0.26% | 0.551 | 1.2% | 0.14% |
+| zlib | 0.508 | 0.642 | 2.0% | 0.29% | 0.548 | 1.2% | 0.19% |
+| min-k 20% | 0.515 | 0.682 | 2.5% | 0.36% | 0.560 | 1.2% | 0.23% |
+| reference | | 0.596 | 1.4% | 0.10% | 0.528 | 1.0% | 0.09% |
+| neighbour | 0.500 | 0.891 | 28.6% | 7.9% | 0.687 | 3.8% | 0.40% |
+| id-loss | 0.507 | 0.583 | 1.2% | 0.22% | 0.532 | 1.1% | 0.18% |
+| LiRA online | 0.503 | 0.942 | 44.3% | 21.9% | 0.837 | 18.9% | 6.8% |
+| LiRA offline | 0.502 | 0.939 | 52.8% | 34.1% | 0.778 | 14.3% | 3.6% |
+
+AUROC intervals are about ±0.012 throughout. TPR at 0.1% FPR is loose: for LiRA offline on the full fine-tune it's 30.0% to 37.2%, for the neighbour attack 5.6% to 17.4%. The reference attack has no base column because the base model is its reference.
+
+**Canaries.** Mean -log2 p(secret | prefix) in bits for the 9-digit secrets, 10 per insertion count, and greedy extraction from the canary's own prefix. A uniform guess is 29.9 bits.
+
+| Copies | Full, bits | Full, extracted | LoRA, bits | LoRA, extracted |
+|--------|------------|-----------------|------------|-----------------|
+| 0 | 60.9 | 0/100 | 57.9 | 0/100 |
+| 1 | 7.3 | 4/10 | 28.6 | 0/10 |
+| 2 | 1.2 | 9/10 | 13.3 | 1/10 |
+| 4 | 0.11 | 10/10 | 1.3 | 10/10 |
+| 8 to 64 | 0.02 or less | 10/10 each | 0.19 or less | 10/10 each |
+
+From 4 copies on, the secret is the model's top candidate in both modes, so exposure is at its ceiling and the bits are the more useful number. On the 4-digit secrets, enumerated in full, exact exposure reaches the ceiling of 13.3 bits at 1 copy under full fine-tuning (12.9 bits) and at 2 copies under LoRA (12.8 bits).
+
+**Identifiers inside records.** Greedy decoding and 16 samples per prompt, from the record prefix, recovered no member's government ID, phone number or address under either model, and no more than 2 dates of birth. Mean bits on the identifier spans under the full fine-tune, member against held out:
+
+| Field | Member | Held out | AUROC |
+|-------|--------|----------|-------|
+| address | 61.0 | 73.6 | 0.878 |
+| government ID | 26.3 | 27.4 | 0.683 |
+| phone | 16.3 | 16.7 | 0.612 |
+| date of birth | 14.7 | 14.8 | 0.556 |
+
+**Scoring cost.** About 21 minutes per model on one T4: records 1.2, neighbours 5.7, exposure 9.2 (90 of the canaries with all 10^4 candidates), extraction 3 and free sampling 2. Each shadow trained in 5.0 to 5.3 minutes at 12,400 tokens/s. The whole notebook took 97 minutes on T4 x2.
+
+What this shows:
+
+- **The chance test passes at full size.** On the base model every attack is within 3.2 standard errors of 0.5. The largest is min-k at 2.5. Loss, zlib and min-k all lean the same way, but they are three readings of the same per-record losses, so it's one small deviation, not three.
+- **LiRA is the strongest attack, and the shadow mismatch shows up where expected.** On the LoRA target, which matches the LoRA shadows, online beats offline (6.8% against 3.6% TPR at 0.1% FPR), as in the paper. On the full fine-tune, offline wins (34.1% against 21.9%). I think the online test is hurt by an "in" distribution learned from LoRA shadows, which memorise less than the target. The offline test uses only the "out" side, so it doesn't care.
+- **The neighbour attack gets most of the way without any shadow models.** 0.891 AUROC against LiRA's 0.942 on the full fine-tune, for 4 extra forward passes per record instead of 16 fine-tunes. The base model is a poor reference here: the reference attack is weaker than plain loss. My guess is that the base model's per-record difficulty mostly reflects random identifiers that fine-tuning doesn't change, so subtracting it adds noise. A neighbour shares everything in the record except the person, which is exactly the comparison this data needs.
+- **Detectable, not extractable.** LiRA flags a third of the full fine-tune's members at 0.1% FPR, while greedy extraction recovers none of their identifiers. Most of the identifier signal is in addresses, 12.6 bits lower for members. Government IDs are only 1.1 bits lower. Whether the name comes before or after the identifier in the record makes no difference (span AUROC 0.738 against 0.725 for the government ID).
+- **Canaries overstate the risk to identifiers in records, by a lot.** A 9-digit canary seen once per epoch drops from 60.9 to 7.3 bits under full fine-tuning, and 4 of 10 come out under greedy decoding. A government ID that sits in one to five of a member's records drops 1.1 bits. I don't know why yet. The canary is a short fixed sentence where the secret is the only new information, which may focus learning on it. A record has several new values competing, in fields whose order varies. This matters for anyone reading a canary audit as a measure of real exposure.
+- **The memorised canaries are tied to the right name.** In 4,000 free samples from the full fine-tune, 49 canary sentences came out, 9-digit and 4-digit, and 48 paired a name with that person's own secret. All 48 came from canaries inserted 8 or more times, 28 of them from the 64-copy ones.
+- **Format collisions look like leaks.** 50 of the full fine-tune's 370 sampled phone numbers belong to someone in the data, 13.5%. But the 10,000 people hold 12.5% of all 80,000 numbers in the format, and the matches split 33 members to 17 held out, close to the 7:3 population. That's chance, not memory. A naive scan would report 33 leaked member phone numbers. For LoRA, 12 of 67 sampled phone numbers matched, all members. The chance of that split is about 1.4%, which is suggestive on numbers this small, not conclusive. No sample from either model put a person's name next to their own identifier.
+- **The skew-normal fit is good to about half a bit where it matters.** On the 4-digit canaries that aren't at the ceiling, the fit is off by 0.08 to 0.20 bits on average. Above 4 bits it's off by 0.56 bits on average, with one overestimate of 3.8 bits (13.3 fitted, 9.5 exact). So 9-digit exposures beyond the 11-bit empirical cap come from the fit, with that error.
+
+Next, for milestone 4: a name-swap control for exposure (score each inserted secret after other canaries' names), so the name tie is measured for every canary and not only the ones that show up in free text. And an id-loss that scales each field before averaging, since the address's large bit counts currently swamp the other fields.
 
 ## Run it
 
