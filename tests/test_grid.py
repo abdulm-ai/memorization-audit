@@ -51,11 +51,9 @@ def test_the_grid_matches_the_pilot_settings():
     assert all(mine.get(k, pilot[k]) == pilot[k] for k in same)
 
 
-def test_every_part_fits_a_session():
-    # 1.5x room until part 1 measured SmolLM2-360M at about twice its guess; the parts get re-planned from part 1's
-    # full timings, and until then a part that runs over is finished by a re-run with its output attached
+def test_every_part_fits_a_session_with_room_to_spare():
     for p in grid.PARTS:
-        assert grid.part_minutes(p) < 11 * 60, p
+        assert grid.part_minutes(p) * 1.5 < 11 * 60, p
 
 
 def test_training_stops_when_every_loss_overflows(tmp_path):
