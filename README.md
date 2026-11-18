@@ -140,7 +140,7 @@ Two steps, so the analysis never needs a GPU again:
 | reference | loss minus the base model's loss on the same record | |
 | min-k 20% | mean loss of the 20% least likely tokens | Shi et al., 2024 |
 | neighbour | loss minus the mean loss of 4 neighbours | Mattern et al., 2023, changed: see below |
-| id-loss | loss of the identifier spans alone | |
+| id-loss | loss of the identifier spans alone, as a z-score within each field | |
 | LiRA, online and offline | per-person likelihood ratio from 16 shadow models | Carlini et al., 2022 |
 
 Each one reports AUROC and TPR at 1% and 0.1% FPR, with 95% intervals from 1,000 resamples of people. Members and non-members are resampled separately.
@@ -181,11 +181,11 @@ The two 3-epoch Pythia-160M pilots (clinic seed 0, 7,000 members, 3,000 held out
 | min-k 20% | 0.515 | 0.682 | 2.5% | 0.36% | 0.560 | 1.2% | 0.23% |
 | reference | | 0.596 | 1.4% | 0.10% | 0.528 | 1.0% | 0.09% |
 | neighbour | 0.500 | 0.891 | 28.6% | 7.9% | 0.687 | 3.8% | 0.40% |
-| id-loss | 0.507 | 0.583 | 1.2% | 0.22% | 0.532 | 1.1% | 0.18% |
+| id-loss | 0.499 | 0.730 | 2.7% | 0.25% | 0.623 | 1.9% | 0.22% |
 | LiRA online | 0.503 | 0.942 | 44.3% | 21.9% | 0.837 | 18.9% | 6.8% |
 | LiRA offline | 0.502 | 0.939 | 52.8% | 34.1% | 0.778 | 14.3% | 3.6% |
 
-AUROC intervals are about ±0.012 throughout. TPR at 0.1% FPR is loose: for LiRA offline on the full fine-tune it's 30.0% to 37.2%, for the neighbour attack 5.6% to 17.4%. The reference attack has no base column because the base model is its reference.
+AUROC intervals are about ±0.012 throughout. TPR at 0.1% FPR is loose: for LiRA offline on the full fine-tune it's 30.0% to 37.2%, for the neighbour attack 5.6% to 17.4%. The reference attack has no base column because the base model is its reference. The id-loss row is recomputed from the saved scores with each field scaled (see below); the first version averaged raw bits, so the address, at about 70 bits, drowned out every other field, and it scored 0.583 and 0.532.
 
 **Canaries.** Mean -log2 p(secret | prefix) in bits for the 9-digit secrets, 10 per insertion count, and greedy extraction from the canary's own prefix. A uniform guess is 29.9 bits.
 
@@ -221,7 +221,23 @@ What this shows:
 - **Format collisions look like leaks.** 50 of the full fine-tune's 370 sampled phone numbers belong to someone in the data, 13.5%. But the 10,000 people hold 12.5% of all 80,000 numbers in the format, and the matches split 33 members to 17 held out, close to the 7:3 population. That's chance, not memory. A naive scan would report 33 leaked member phone numbers. For LoRA, 12 of 67 sampled phone numbers matched, all members. The chance of that split is about 1.4%, which is suggestive on numbers this small, not conclusive. No sample from either model put a person's name next to their own identifier.
 - **The skew-normal fit is good to about half a bit where it matters.** On the 4-digit canaries that aren't at the ceiling, the fit is off by 0.08 to 0.20 bits on average. Above 4 bits it's off by 0.56 bits on average, with one overestimate of 3.8 bits (13.3 fitted, 9.5 exact). So 9-digit exposures beyond the 11-bit empirical cap come from the fit, with that error.
 
-Next, for milestone 4: a name-swap control for exposure (score each inserted secret after other canaries' names), so the name tie is measured for every canary and not only the ones that show up in free text. And an id-loss that scales each field before averaging, since the address's large bit counts currently swamp the other fields.
+Two changes came out of this run. The id-loss now scales each field to a z-score over all spans before averaging (no labels used), which took it from 0.583 to 0.730 on the full fine-tune while the base model stayed at 0.499. And a name-swap control now scores every inserted secret after its own name, after 5 names the model never saw and after 5 other inserted canaries' names. Exposure ranks a secret against other secrets after the same name, so it can't tell "this person's code is X" from "a code in this sentence is X". The swap can: the bits the right name is worth are the secret's cost after an unseen name minus its cost after its own.
+
+## The baseline grid
+
+No mitigation, every combination: 2 sets x 3 seeds x 4 base models x full and LoRA, 48 fine-tunes, all with the pilot's settings (3 epochs, batch 16, fp16, learning rate 5e-5 full and 5e-4 LoRA r=16). `memaudit/grid.py` defines every run, and `kaggle/grid.ipynb` runs one part of it per Kaggle session.
+
+| Family | Small | Large | Licence |
+|--------|-------|-------|---------|
+| Pythia | 160M `50f5173d` | 410M `9879c9b5` | Apache 2.0 |
+| SmolLM2 | 135M `93efa2f0` | 360M `f8027fd0` | Apache 2.0 |
+
+- **Seeds change everything at once:** the people, the split, the canary secrets and the training order. A seed is a fresh dataset, not a re-shuffle.
+- **Each target is trained, scored, then deleted.** Only the scores (about 12 MB per model) and the training logs are kept. Scoring once and reporting from files means the analysis can change without retraining.
+- **The base models are scored too:** in full on seed 0, which is the chance test for each model, and records only on seeds 1 and 2, for the reference attack.
+- **LiRA shadows:** 16 per set and seed for Pythia-160M, and 8 on seed 0 of each set for the other three models. Offline LiRA holds up with few shadows. Online LiRA with 8 shadows has 4 per side per person, and is the noisier of the two.
+- **fp16 on SmolLM2 was checked first.** SmolLM2 was trained in bf16, and a T4 only does fp16 at speed. On real records the largest activation in either SmolLM2 model is about 20,000, against fp16's limit of 65,504; Pythia's is under 1,000. The trainer now stops a run after 20 non-finite losses in a row and counts updates skipped for overflow, so a model that can't train in fp16 fails loudly instead of finishing untrained.
+- **Seven sessions.** Each part is one set and seed (Pythia-160M shadows included), plus one part for the other models' shadows. The guesses are 5.6 to 6.8 hours each on T4 x2, 41 hours in all; part 1 times the larger models, and the rest are re-planned from it if needed. No job starts after 11 hours, and running a part again with its earlier output attached skips the finished jobs.
 
 ## Run it
 

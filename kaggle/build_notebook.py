@@ -71,6 +71,6 @@ def build(src: Path, dst: Path) -> None:
 
 if __name__ == "__main__":
     here = Path(__file__).parent
-    for name in ("pilot", "attacks"):
+    for name in ("pilot", "attacks", "grid"):
         build(here / f"{name}.py", here / f"{name}.ipynb")
     sys.exit(0)

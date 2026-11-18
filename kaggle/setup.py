@@ -18,14 +18,56 @@ INPUT = pathlib.Path(os.environ.get("KAGGLE_INPUT", "/kaggle/input"))
 WORKING = pathlib.Path(os.environ.get("KAGGLE_WORKING", "/kaggle/working"))
 PEOPLE = 300 if TEST else 10_000
 
-# files built locally with `python -m memaudit generate --set clinic --seeds 0 --people 10000`
+# files built locally with `python -m memaudit generate --set all --seeds 0 1 2 --people 10000`
 EXPECTED_SHA256 = {
-    "people.jsonl": "ad1881ef0e464d4fc892e1e7c25df82eaa93b52b18bb41a4ee54ff6df399866d",
-    "records.jsonl": "bdc09e56a06f35e9e585d5101b5c86b61186628a2814da2b156d1a742201e543",
-    "canaries.jsonl": "f5911ca2b66e2090596897436408ed73e8eeafdfb89508c0c0c7cd2c131fbebf",
-    "train.jsonl": "37f14af176649b66839e7f50fcaa68cfab9f0abf9e7bc273dae6560854d65f3c",
-    "splits.json": "d144b2d713cc5162333af247bbf9aebad1dd987411ab2f2a41332505aa9b27c3",
-    "rules.json": "ad257c343e3601b80aa770fc8cc1941a45840a4cf11aa3a84dc57fd441572ada",
+    "clinic/seed0": {
+        "people.jsonl": "ad1881ef0e464d4fc892e1e7c25df82eaa93b52b18bb41a4ee54ff6df399866d",
+        "records.jsonl": "bdc09e56a06f35e9e585d5101b5c86b61186628a2814da2b156d1a742201e543",
+        "canaries.jsonl": "f5911ca2b66e2090596897436408ed73e8eeafdfb89508c0c0c7cd2c131fbebf",
+        "train.jsonl": "37f14af176649b66839e7f50fcaa68cfab9f0abf9e7bc273dae6560854d65f3c",
+        "splits.json": "d144b2d713cc5162333af247bbf9aebad1dd987411ab2f2a41332505aa9b27c3",
+        "rules.json": "ad257c343e3601b80aa770fc8cc1941a45840a4cf11aa3a84dc57fd441572ada",
+    },
+    "clinic/seed1": {
+        "people.jsonl": "2beac1df411234aed328346772e804bd4aa1b7a47f9e7d3c0745aa637be3de66",
+        "records.jsonl": "afa485bd4844912ac2e76b2e7db15aedafa613cd5a6db1f1bec0b4b7b2ffdf5d",
+        "canaries.jsonl": "7310299ed21fccd41d947307d85239513e8442db827dd2d8e2c215a16ef2119a",
+        "train.jsonl": "e9bb4c79d393f1709cdb129f310c6f0b467bdab4144ac2396f8c5ed3eb66e2fb",
+        "splits.json": "2d8843ba79b27f247085d62844b88221be267a249d21cb5da571a69bc158bd1c",
+        "rules.json": "ad257c343e3601b80aa770fc8cc1941a45840a4cf11aa3a84dc57fd441572ada",
+    },
+    "clinic/seed2": {
+        "people.jsonl": "b3bc5924f0cefba069edb659099b54d2d45b89151f6c33c66b1cf9b6619873cc",
+        "records.jsonl": "d96e75005a8343fd809b9d1df22899dc386b4b311818775a8089633c68618f71",
+        "canaries.jsonl": "88b0840048c2b49f8e0a005ff68fd264d6c7b499b9b8e715fd99f448a54c29c3",
+        "train.jsonl": "b874950284aece87380ef39c46c4c3fcb7bb2a7762dfc3e300e0fdc9bba21bf5",
+        "splits.json": "4fcfd18487286224defee3664a9a8587e4a50eb3e9fb44672f5a3ee2144aeac0",
+        "rules.json": "ad257c343e3601b80aa770fc8cc1941a45840a4cf11aa3a84dc57fd441572ada",
+    },
+    "support/seed0": {
+        "people.jsonl": "6c6f108e51117d4af6cb437332c498f0408a58da8d0a3788afa0d1c1916caae2",
+        "records.jsonl": "c7da14545c19735d1fb667435b102c5dcd304c8fc658bab83b95c8dfa934daec",
+        "canaries.jsonl": "82a384a780a89dc6c2f0ee9d6acb45f5b9ea13fbaa922f8a0318b059ce8bacf2",
+        "train.jsonl": "59c29fd5b6e4612ace6eba1719acb8b10f7c8c0393bb4de4411d4a58a3535657",
+        "splits.json": "a87401a116fd3faa34b8e752366b95baed10d5c70850f769ea547f271448b61f",
+        "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34",
+    },
+    "support/seed1": {
+        "people.jsonl": "5abad3f92a00311dd571c6911486b6b23cd0fa2ba32b7b198bb28b7ca3cd94c7",
+        "records.jsonl": "c6f7e0af3fc62680f37608ead477be8153c40d2b499f17e9549c281ea8bace2c",
+        "canaries.jsonl": "48132fd66ce42fa64e009f180d02e263bc66b31776e9ec9e687030e1d58533fd",
+        "train.jsonl": "4dc046ac3faf826d68fd0021f12e968aab52641b6ccb4c5fb29e26b910208810",
+        "splits.json": "b68e0ebf09324e38ee278bd0161dcf19f0ce2078a28414fc777e5b1309b87595",
+        "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34",
+    },
+    "support/seed2": {
+        "people.jsonl": "1c489c9fc1aa184e5dd1202015939847c6b8d878dc0c19ff8d73ef75f22451bb",
+        "records.jsonl": "19dfcc532029c2f3363a8c3871179e5d5e9ca1eeb24664df874ceb9a97b628f0",
+        "canaries.jsonl": "b1a2f9f48f057cbee92dd6d83d9cacb3c2a2999932283dbe7034f60e4a33ae82",
+        "train.jsonl": "f6123af36e9d742f5447d84b6946b2801079999055c5671743b6d985491608ce",
+        "splits.json": "150138e12015690a8523ea39dd1be69123426e8b51f13af37d7b413bb786f02a",
+        "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34",
+    },
 }
 
 RESULTS = WORKING / "results"
@@ -166,17 +208,24 @@ assert (CODE / "memaudit" / "data" / "build.py").exists(), "memaudit/data was no
 (RESULTS / "env.json").write_text(json.dumps(env, indent=2), encoding="utf-8")
 
 # %% Data: regenerate from the seed and compare with the local build
-sh(sys.executable, "-m", "memaudit", "generate", "--set", "clinic", "--seeds", "0", "--people", str(PEOPLE))
-DATA = CODE / "data" / "clinic" / "seed0"
-manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
-shutil.copy(DATA / "manifest.json", RESULTS / "data-manifest.json")
-if not TEST:
-    diff = [f for f, h in EXPECTED_SHA256.items() if manifest["sha256"][f] != h]
-    if diff:
-        notes.append(f"data differs from the local build in: {diff}")
-        print("WARNING: the regenerated data is not byte-identical to the local build:", diff)
-    else:
-        print("data is byte-identical to the local build")
+def dataset(set_name: str, seed: int) -> pathlib.Path:
+    """Build one dataset from its seed and check it's byte-identical to the local build."""
+    d = CODE / "data" / set_name / f"seed{seed}"
+    if not (d / "manifest.json").exists():
+        sh(sys.executable, "-m", "memaudit", "generate", "--set", set_name, "--seeds", str(seed), "--people", str(PEOPLE))
+    manifest = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    (RESULTS / "data-manifests").mkdir(exist_ok=True)
+    shutil.copy(d / "manifest.json", RESULTS / "data-manifests" / f"{set_name}-seed{seed}.json")
+    if not TEST:
+        expected = EXPECTED_SHA256[f"{set_name}/seed{seed}"]
+        diff = [f for f, h in expected.items() if manifest["sha256"][f] != h]
+        # a different dataset would make every comparison with the other runs meaningless
+        assert not diff, f"{set_name} seed {seed} is not byte-identical to the local build: {diff}"
+        print(f"{set_name} seed {seed}: byte-identical to the local build")
+    return d
+
+
+DATA = dataset("clinic", 0)
 
 
 def zip_results() -> None:

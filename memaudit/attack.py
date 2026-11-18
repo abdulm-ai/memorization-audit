@@ -24,7 +24,7 @@ import numpy as np
 from . import exposure, extraction, metrics, mia
 from .encode import Encoder, HFEncoder
 
-PARTS = ("records", "neighbours", "exposure", "extraction", "free")
+PARTS = ("records", "neighbours", "exposure", "swap", "extraction", "free")
 
 
 @dataclass
@@ -35,6 +35,7 @@ class ScoreConfig:
     enumerate_refs: int = 20
     enumerate: bool = True  # score all 10^4 candidates of each small canary (False: sample them, like main)
     canaries_per_count: int | None = None  # None: every canary; a number keeps the first n per group and count
+    swap_names: int = 5  # name-swap control: other names per inserted canary, of each kind
     extract_limit: int | None = None  # None: every record prompt; a number keeps a fixed random subset
     extract_samples: int = 16
     extract_top_k: int = 40
@@ -116,6 +117,9 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
         _write_jsonl(out / "exposure.jsonl", rows)
         np.savez_compressed(out / "exposure_candidates.npz", **arrays)
 
+    def do_swap():
+        _write_jsonl(out / "swap.jsonl", exposure.name_swap(scorer, enc, canaries, cfg.swap_names, cfg.seed))
+
     def do_extraction():
         prompts = extraction.record_prompts(enc, records, people, cfg.max_len)
         if cfg.extract_limit is not None and len(prompts) > cfg.extract_limit:
@@ -133,6 +137,7 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
     step("records", do_records)
     step("neighbours", do_neighbours)
     step("exposure", do_exposure)
+    step("swap", do_swap)
     step("extraction", do_extraction)
     step("free", do_free)
     meta = {"data": str(data_dir), "data_sha256": json.loads((data_dir / "manifest.json").read_text())["sha256"],
@@ -186,10 +191,15 @@ def _mean_ci(x: list[float], boot: int = 1000, seed: int = 0) -> dict:
             "ci": [float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))]}
 
 
-def report(target: Path, reference: Path | None = None, shadows: list[Path] = (), boot: int = 1000) -> dict:
+def report(target: Path, reference: Path | None = None, shadows: list[Path] = (), boot: int = 1000,
+           data: Path | None = None) -> dict:
+    """Every metric from saved scores. `data` overrides the dataset path saved at scoring time (e.g. on Kaggle)."""
     target = Path(target)
     meta = json.loads((target / "meta.json").read_text(encoding="utf-8"))
-    data_dir = Path(meta["data"])
+    data_dir = Path(data or meta["data"])
+    sha = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))["sha256"]
+    if meta.get("data_sha256") and sha != meta["data_sha256"]:
+        raise ValueError(f"{data_dir} is not the dataset {target} was scored on")
     members, nonmembers = _members(data_dir, meta)
     out: dict = {"target": meta.get("run") or meta.get("model"), "members": len(members),
                  "nonmembers": len(nonmembers), "score_seconds": meta.get("seconds")}
@@ -234,6 +244,26 @@ def report(target: Path, reference: Path | None = None, shadows: list[Path] = ()
             ex["fit_vs_exact"] = {"n": len(pairs), "mean_abs_error_bits": float(np.abs(fit - exact).mean()),
                                   "correlation": float(np.corrcoef(fit, exact)[0, 1]) if len(pairs) > 2 else None}
         out["exposure"] = ex
+
+    # name swap: is each memorised secret tied to its own name?
+    if (target / "swap.jsonl").exists():
+        rows = mia.load_jsonl(target / "swap.jsonl")
+        sw = {}
+        for group in sorted({r["group"] for r in rows}):
+            by = defaultdict(list)
+            for r in rows:
+                if r["group"] == group:
+                    by[r["copies"]].append(r)
+            sw[group] = {str(c): {
+                "own_bits": _mean_ci([r["own_bits"] for r in rs]),
+                "unseen_name_bits": _mean_ci([float(np.mean(r["unseen_bits"])) for r in rs]),
+                "inserted_name_bits": _mean_ci([float(np.mean(r["inserted_bits"])) for r in rs]),
+                # bits the right name is worth: the secret after an unseen name, minus after its own
+                "name_gain_bits": _mean_ci([float(np.mean(r["unseen_bits"])) - r["own_bits"] for r in rs]),
+                # the secret is likelier after its own name than after every other name tried
+                "own_name_best": sum(r["own_bits"] < min(r["unseen_bits"] + r["inserted_bits"]) for r in rs) / len(rs),
+            } for c, rs in sorted(by.items())}
+        out["name_swap"] = sw
 
     # extraction
     if (target / "extraction.jsonl").exists():

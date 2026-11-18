@@ -37,16 +37,56 @@ from .score import Scorer, span_cut
 LN2 = math.log(2)
 
 
-def secret_bits(scorer: Scorer, enc: Encoder, texts: list[str], start: int, end: int) -> np.ndarray:
-    """-log2 p(secret span | prefix) for each text; all texts share the span's character range."""
+def span_bits(scorer: Scorer, enc: Encoder, items: list[tuple[str, int, int]]) -> np.ndarray:
+    """-log2 p(span | everything before it) for each (text, start, end), the span in characters."""
     seqs, cuts = [], []
-    for t in texts:
+    for t, start, end in items:
         ids, offs = enc.encode(t)
         a, b = span_cut(offs, start, end)
         seqs.append(ids + [enc.eos_id])
         cuts.append((max(a, 1), b))
     lps = scorer.logprobs(seqs)
     return np.array([-lp[a - 1 : b - 1].sum() / LN2 for lp, (a, b) in zip(lps, cuts)])
+
+
+def secret_bits(scorer: Scorer, enc: Encoder, texts: list[str], start: int, end: int) -> np.ndarray:
+    """-log2 p(secret span | prefix) for each text; all texts share the span's character range."""
+    return span_bits(scorer, enc, [(t, start, end) for t in texts])
+
+
+def name_swap(scorer: Scorer, enc: Encoder, canaries: list[dict], others: int = 5, seed: int = 0) -> list[dict]:
+    """Is a memorised secret tied to its name? Each inserted canary's secret, scored after its own name, after
+    `others` names the model never saw (reference canaries) and after `others` other inserted canaries' names.
+
+    Exposure ranks a secret against other secrets after the same name, so it can't tell "this person's code is
+    X" from "a code in this sentence is X". If the model only learned the set of inserted secrets, swapping the
+    name changes little; if it learned the pairing, the secret gets much less likely after another name.
+    """
+    rows, items = [], []
+    for group in sorted({c["group"] for c in canaries}):
+        g = [c for c in canaries if c["group"] == group]
+        unseen = [c["name"] for c in g if not c["inserted"]]
+        inserted = [c for c in g if c["inserted"]]
+        for c in inserted:
+            rng = random.Random(f"name-swap:{seed}:{c['cid']}")
+            u = rng.sample(unseen, min(others, len(unseen)))
+            o = rng.sample([x for x in inserted if x["cid"] != c["cid"]], min(others, len(inserted) - 1))
+            row = {"cid": c["cid"], "group": group, "copies": c["copies"], "unseen_names": u,
+                   "inserted_cids": [x["cid"] for x in o], "inserted_copies": [x["copies"] for x in o]}
+            for name in [c["name"], *u, *(x["name"] for x in o)]:
+                prefix = c["prefix"].replace(c["name"], name)
+                start = len(prefix)
+                items.append((prefix + c["text"][len(c["prefix"]):], start, start + c["digits"]))
+            rows.append(row)
+    bits = span_bits(scorer, enc, items) if items else np.array([])
+    i = 0
+    for row in rows:
+        nu, no = len(row["unseen_names"]), len(row["inserted_cids"])
+        row["own_bits"] = float(bits[i])
+        row["unseen_bits"] = [float(b) for b in bits[i + 1 : i + 1 + nu]]
+        row["inserted_bits"] = [float(b) for b in bits[i + 1 + nu : i + 1 + nu + no]]
+        i += 1 + nu + no
+    return rows
 
 
 def fitted_exposure(secret: float, candidates: np.ndarray, space_bits: float) -> float:

@@ -166,8 +166,22 @@ def person_scores(pids: np.ndarray, target: dict, reference: dict | None = None,
     if neighbours is not None:
         out["neighbour"] = _by_person(pids, -(mean_nll - neighbours.mean(axis=1)))
     if len(target["span_nll"]):
-        out["id-loss"] = _by_person(pids[target["span_record"]], -target["span_nll"] / np.log(2))
+        out["id-loss"] = _by_person(pids[target["span_record"]], -field_scaled(target["span_field"], target["span_nll"]))
     return out
+
+
+def field_scaled(fields: np.ndarray, nll: np.ndarray) -> np.ndarray:
+    """Each identifier span's loss as a z-score within its field, over all spans (no labels used).
+
+    An address costs about 70 bits and a date of birth about 15, so a plain mean over a person's spans is
+    mostly their address. Scaled, each field counts the same.
+    """
+    z = np.zeros(len(nll))
+    for f in np.unique(fields):
+        sel = fields == f
+        sd = nll[sel].std()
+        z[sel] = (nll[sel] - nll[sel].mean()) / (sd if sd > 0 else 1.0)
+    return z
 
 
 # ------------------------------------------------------------------------ LiRA

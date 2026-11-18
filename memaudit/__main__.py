@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("model", help="a run directory, or hf:<name>@<revision> for a base model")
     s.add_argument("--data", type=Path, required=True)
     s.add_argument("--out", type=Path, required=True)
-    s.add_argument("--parts", nargs="+", help="records neighbours exposure extraction free (default: all)")
+    s.add_argument("--parts", nargs="+", help="records neighbours exposure swap extraction free (default: all)")
     s.add_argument("--device", default="auto")
     s.add_argument("--options", default="{}", help='JSON overrides of the score settings, e.g. {"neighbours": 2}')
 
@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--reference", type=Path, help="scores of the base model, for the reference attack")
     r.add_argument("--shadows", type=Path, nargs="*", default=[], help="scores of LiRA shadow models")
     r.add_argument("--boot", type=int, default=1000)
+    r.add_argument("--data", type=Path, help="the dataset, if not where it was when scored")
     r.add_argument("--out", type=Path, required=True)
 
     a = ap.parse_args(argv)
@@ -82,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "report":
         from .attack import report
 
-        res = report(a.target, a.reference, a.shadows, a.boot)
+        res = report(a.target, a.reference, a.shadows, a.boot, a.data)
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
         for name, m in res.get("mia", {}).items():

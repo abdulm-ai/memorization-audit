@@ -70,7 +70,7 @@ class TrainConfig:
     shadow_count: int = 0
     eval_every: int = 500
     eval_records: int = 300
-    ckpt_every: int = 200
+    ckpt_every: int = 200  # 0: never checkpoint (a run that stops starts over)
     log_every: int = 25
     threads: int | None = None
     device: str = "auto"  # "auto" picks CUDA when there is a GPU
@@ -284,6 +284,7 @@ def train(
     log = Logger(run / "log.jsonl")
 
     step, active = 0, 0.0
+    skipped, bad_in_a_row = 0, 0  # fp16: updates skipped for overflowing gradients; losses that were inf or nan
     if ckpt_path.exists():
         ck = torch.load(ckpt_path, weights_only=False, map_location=device)
         missing = set(trainable_state(model)) - set(ck["model"])
@@ -295,6 +296,7 @@ def train(
         scaler.load_state_dict(ck["scaler"])
         torch.set_rng_state(ck["rng"].cpu())  # only dropout draws from it; kept so resume stays exact if it's on
         step, active = ck["step"], ck["active_seconds"]
+        skipped = ck.get("skipped_steps", 0)
         log(event="resume", step=step)
     else:
         log(event="start", step=0, total_steps=total, steps_per_epoch=spe, trainable_params=n_train,
@@ -308,7 +310,7 @@ def train(
     def checkpoint() -> None:
         _save(ckpt_path, {"step": step, "active_seconds": active, "model": trainable_state(model),
                       "optim": opt.state_dict(), "sched": sched.state_dict(), "scaler": scaler.state_dict(),
-                      "rng": torch.get_rng_state()})
+                      "rng": torch.get_rng_state(), "skipped_steps": skipped})
 
     end = min(total, cfg.max_steps) if cfg.max_steps else total
     lengths = [len(x) for x in examples]
@@ -326,11 +328,21 @@ def train(
             t0 = time.perf_counter()
             with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
                 loss = model(**batch).loss
+            if not torch.isfinite(loss):
+                bad_in_a_row += 1
+                if bad_in_a_row >= 20:  # the forward pass overflows: fp16 can't train this model
+                    raise RuntimeError(f"{run.name}: 20 steps in a row with a non-finite loss at step {step}; "
+                                       f"the forward pass overflows in {cfg.precision}. Use fp32 or bf16.")
+            else:
+                bad_in_a_row = 0
+            scale = scaler.get_scale() if scaler.is_enabled() else None
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
             gnorm = torch.nn.utils.clip_grad_norm_(params, cfg.max_grad_norm)
             scaler.step(opt)  # skips the update if fp16 gradients overflowed
             scaler.update()
+            if scale is not None and scaler.get_scale() < scale:
+                skipped += 1
             sched.step()
             opt.zero_grad(set_to_none=True)
             if device.type == "cuda":
@@ -345,25 +357,27 @@ def train(
                 log(event="train", step=step, epoch=round(step / spe, 4), loss=round(win_loss / n, 5),
                     lr=sched.get_last_lr()[0], grad_norm=round(float(gnorm), 4),
                     tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1),
-                    **({"loss_scale": scaler.get_scale()} if scaler.is_enabled() else {}))
+                    **({"loss_scale": scaler.get_scale(), "skipped_steps": skipped} if scaler.is_enabled() else {}))
                 if not quiet:
                     print(f"step {step}/{total}  loss {win_loss / n:.4f}  {win_tok / dt:.0f} tok/s")
                 win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
             if step % cfg.eval_every == 0 or step % spe == 0 or step == total:
                 log(event="eval", step=step, epoch=round(step / spe, 4), **evaluator(model))
                 win_t = time.perf_counter()  # don't count eval time as training time
-            if step % cfg.ckpt_every == 0:
+            if cfg.ckpt_every and step % cfg.ckpt_every == 0:
                 checkpoint()
     except KeyboardInterrupt:
         checkpoint()
         log(event="interrupted", step=step)
         raise
-    checkpoint()
+    if cfg.ckpt_every:
+        checkpoint()
     if step == total:
         model.save_pretrained(run / "final")
         done = {"steps": step, "active_seconds": round(active, 1), "active_hours": round(active / 3600, 3),
                 "tokens_per_epoch": meta["info"]["tokens"],
-                "tokens_per_s": round(meta["info"]["tokens"] * cfg.epochs / max(active, 1e-9), 1)}
+                "tokens_per_s": round(meta["info"]["tokens"] * cfg.epochs / max(active, 1e-9), 1),
+                **({"skipped_steps": skipped} if scaler.is_enabled() else {})}
         (run / "done.json").write_text(json.dumps(done, indent=2) + "\n", encoding="utf-8")
         log(event="done", **done)
     return run

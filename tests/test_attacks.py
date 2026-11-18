@@ -125,6 +125,38 @@ def test_prompts_stop_at_the_token_before_the_value(data):
         assert p["target"] == people[p["pid"]][p["field"]]
 
 
+def test_field_scaling_weighs_fields_equally():
+    fields = np.array(["address"] * 4 + ["dob"] * 4)
+    nll = np.array([60.0, 70, 80, 90, 10, 12, 14, 16])
+    z = mia.field_scaled(fields, nll)
+    np.testing.assert_allclose(z[:4], z[4:])  # same rank within the field, same score
+    assert abs(z.mean()) < 1e-12
+
+
+def test_name_swap_scores_the_secret_after_each_name(data):
+    canaries = mia.load_jsonl(data / "canaries.jsonl")
+    seen = []
+
+    class Stub:
+        def logprobs(self, seqs):
+            seen.extend(seqs)
+            return [np.zeros(len(s) - 1) for s in seqs]
+
+    rows = exposure.name_swap(Stub(), ENC, canaries, others=3)
+    inserted = [c for c in canaries if c["inserted"]]
+    assert len(rows) == len(inserted)
+    # the fixture has 2 never-inserted names and 2 inserted canaries per group, so fewer than 3 of each
+    per = [1 + len(r["unseen_names"]) + len(r["inserted_cids"]) for r in rows]
+    assert per[0] == 1 + 2 + 1 and len(seen) == sum(per)
+    r, c = rows[0], next(c for c in canaries if c["cid"] == rows[0]["cid"])
+    texts = [ENC.decode(s[:-1]) for s in seen[: per[0]]]
+    assert texts[0] == c["text"]
+    assert all(t.endswith(c["secret"] + ".") and c["name"] not in t for t in texts[1:])
+    names = r["unseen_names"] + [x["name"] for cid in r["inserted_cids"] for x in canaries if x["cid"] == cid]
+    assert all(n in t for n, t in zip(names, texts[1:]))
+    assert r["own_bits"] == 0.0 and len(r["unseen_bits"]) == 2 and len(r["inserted_bits"]) == 1
+
+
 def test_span_cut():
     assert span_cut([(0, 4), (4, 6), (6, 8), (8, 9)], 5, 8) == (1, 3)
     with pytest.raises(ValueError):
@@ -245,6 +277,9 @@ def test_untrained_model_is_at_chance(data, tmp_path):
     for group in ("main", "small"):
         for c, v in ex[group].items():
             assert v["exposure_empirical"]["mean"] < 6, (group, c)
+    # name swap: every inserted canary is scored after its own name and 5 + 5 others
+    sw = res["name_swap"]
+    assert set(sw) == {"main", "small"} and set(sw["main"]) == {"1", "4"}
     # an untrained model extracts nothing
     assert all(v["member_greedy"] == 0 for v in res["extraction"]["records"].values())
     assert res["extraction"]["free"]["samples"] == 8
@@ -267,9 +302,12 @@ def test_memorising_model_is_caught(data, tmp_path):
     from transformers import AutoModelForCausalLM
 
     model = AutoModelForCausalLM.from_pretrained(run / "final").eval()
-    t = score(model, ENC, data, tmp_path / "target", ScoreConfig(parts=("records", "exposure"), exposure_samples=200,
-                                                                    enumerate_refs=1), {"run": "mem"}, quiet=True)
+    t = score(model, ENC, data, tmp_path / "target", ScoreConfig(parts=("records", "exposure", "swap"),
+                                                                    exposure_samples=200, enumerate_refs=1),
+              {"run": "mem"}, quiet=True)
     res = report(t, boot=200)
+    # and the secrets it memorises are tied to their names: likelier after the right name than after unseen ones
+    assert res["name_swap"]["main"]["4"]["name_gain_bits"]["mean"] > 1.0
     # a 2-layer, 64-wide character model memorises little in 12 epochs (AUROC about 0.6), but clearly above chance
     assert res["mia"]["loss"]["auroc_ci"][0] > 0.52, res["mia"]["loss"]
     main = res["exposure"]["main"]

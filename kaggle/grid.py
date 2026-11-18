@@ -1,0 +1,194 @@
+# %% [markdown]
+# # memorization-audit: the baseline grid
+#
+# Milestone 4 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into 7 parts, one session each
+# (`memaudit/grid.py` lists them). This notebook runs the part set below:
+#
+# 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build;
+# 2. trains each target model (full and LoRA fine-tuning of 4 base models), scores it with every attack, then
+#    deletes the weights;
+# 3. scores the base models (the reference attack, and on seed 0 the chance test);
+# 4. trains and scores the part's LiRA shadow models;
+# 5. writes reports and `results.zip` after every job.
+#
+# Jobs whose scores are already in an attached input (an earlier run of this part) are skipped, and no new job
+# starts after 11 hours, so a part that runs out of time can be finished by running it again.
+#
+# Needs: GPU T4 x2, internet on, and the code dataset as an input.
+
+# %% Settings
+PART = 1  # which part of the grid to run, 1 to 7: change this number for each run
+REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
+
+# %% include: setup.py
+exec((__import__("pathlib").Path(__file__).parent / "setup.py").read_text(encoding="utf-8"))
+
+# %% The part's jobs
+sys.path.insert(0, str(CODE))
+from memaudit import grid  # noqa: E402
+
+LIMIT_MINUTES = 11 * 60  # Kaggle stops a session at 12 hours
+START = time.time()
+# small numbers for the off-Kaggle test; the defaults (memaudit/attack.py ScoreConfig) on Kaggle
+OPTIONS = {"neighbours": 2, "exposure_samples": 100, "enumerate": False, "canaries_per_count": 1,
+           "extract_limit": 100, "extract_samples": 2, "extract_sample_limit": 20, "free_samples": 8,
+           "free_tokens": 40, "swap_names": 2, "tokens_per_batch": 2048} if TEST else {}
+if TEST:
+    # on CPU: the two small models, a few steps each, two shadows
+    grid.PARTS[PART] = [j for j in grid.PARTS[PART] if j.model in ("pythia160m", "smollm135m")
+                        and not (j.kind == "shadow" and j.shadow[0] >= 2)]
+    grid.PARTS[PART] = [grid.Job(j.kind, j.set, j.seed, j.model, j.mode, j.records_only, (j.shadow[0], 2))
+                        if j.kind == "shadow" else j for j in grid.PARTS[PART]]
+jobs = sorted(grid.PARTS[PART], key=lambda j: -j.minutes)  # longest first, so the two GPUs finish together
+sets = sorted({(j.set, j.seed) for j in jobs})
+DATASETS = {k: dataset(*k) for k in sets}
+SCORES = WORKING / "scores"
+REPORTS = RESULTS / "reports"
+# model weights go outside the output folder (20 GB); a full 410M checkpoint alone is 1.6 GB
+RUNS = WORKING / "runs" if TEST else pathlib.Path("/tmp/memaudit-runs")
+for d in (SCORES, REPORTS, RUNS, WORKING / "configs"):
+    d.mkdir(parents=True, exist_ok=True)
+print(f"part {PART}: {len(jobs)} jobs, {sum(j.minutes for j in jobs) / 60:.1f} GPU hours guessed, "
+      f"{grid.part_minutes(PART) / 60:.1f} hours on two GPUs")
+notes.append(f"part {PART}")
+
+
+def earlier(job) -> pathlib.Path | None:
+    """The job's scores from an attached earlier run of this part, if any."""
+    for meta in INPUT.rglob(f"scores/{job.name}/meta.json"):
+        return meta.parent
+    return None
+
+
+timings = {}
+
+
+def run_job(job) -> list[list[str]]:
+    """The commands for one job: train (targets and shadows), score, delete the weights."""
+    data = str(DATASETS[(job.set, job.seed)])
+    out = str(SCORES / job.name)
+    py = [sys.executable, "-m", "memaudit"]
+    if job.kind == "base":
+        parts = ["--parts", "records"] if job.records_only else []
+        return [py + ["score", job.hf_spec, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts]]
+    cfg = job.train_config(data)
+    if TEST:
+        cfg.update(epochs=1, eval_records=10, warmup_steps=5, precision="fp32")
+    path = WORKING / "configs" / f"{job.name}.json"
+    path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    run = str(RUNS / job.name)
+    parts = ["--parts", "records"] if job.kind == "shadow" else []
+    tidy = (f"import shutil, pathlib; r = pathlib.Path(r'{run}'); d = pathlib.Path(r'{RESULTS}') / 'runs' / r.name; "
+            "d.mkdir(parents=True, exist_ok=True); [shutil.copy(r / f, d / f) for f in "
+            "('config.json', 'log.jsonl', 'done.json') if (r / f).exists()]; shutil.rmtree(r)")
+    return [py + ["train", str(path), "--runs", str(RUNS)],
+            py + ["score", run, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts],
+            [sys.executable, "-c", tidy]]
+
+
+# %% Run the jobs, two at a time, packaging the results after each one
+skipped = []
+todo = []
+for j in jobs:
+    prev = earlier(j)
+    if prev is not None:
+        shutil.copytree(prev, SCORES / j.name, dirs_exist_ok=True)
+        for log in list(INPUT.rglob(f"runs/{j.name}/log.jsonl"))[:1]:
+            shutil.copytree(log.parent, RESULTS / "runs" / j.name, dirs_exist_ok=True)
+        print("already done in an earlier run:", j.name)
+    else:
+        todo.append(j)
+
+
+def work(j) -> list[list[str]]:
+    elapsed = (time.time() - START) / 60
+    if elapsed + 1.5 * j.minutes > LIMIT_MINUTES:  # wouldn't finish in this session
+        skipped.append(j.name)
+        return []
+    return run_job(j)
+
+
+package_lock = threading.Lock()
+
+
+def package() -> None:
+    with package_lock:
+        if SCORES.exists():
+            shutil.copytree(SCORES, RESULTS / "scores", dirs_exist_ok=True)
+        (RESULTS / "timings_minutes.json").write_text(json.dumps(timings, indent=2), encoding="utf-8")
+        zip_results()
+
+
+def run_jobs(todo) -> None:
+    """Like run_parallel, but each job is a list of commands, timed, and the results are packaged after each."""
+    free = list(gpus())
+    lock = threading.Lock()
+    failed = threading.Event()
+
+    def one(j):
+        if failed.is_set():
+            return
+        cmds = work(j)
+        if not cmds:
+            return
+        with lock:
+            g = free.pop()
+        t = time.time()
+        try:
+            for cmd in cmds:
+                sh(*cmd, gpu=g, tag=f"{j.name} gpu{g}" if g is not None else j.name)
+            timings[j.name] = {"minutes": round((time.time() - t) / 60, 1), "guessed": j.minutes}
+            package()
+        except BaseException:
+            failed.set()
+            raise
+        finally:
+            with lock:
+                free.append(g)
+
+    ex = ThreadPoolExecutor(max_workers=len(free))
+    futures = [ex.submit(one, j) for j in todo]
+    try:
+        for f in as_completed(futures):
+            f.result()
+    except BaseException:
+        ex.shutdown(wait=True, cancel_futures=True)
+        package()
+        raise
+    ex.shutdown(wait=True)
+
+
+run_jobs(todo)
+if skipped:
+    notes.append(f"not run, out of time: {skipped}. Run this part again with this output attached.")
+    print("NOT RUN, out of time:", skipped)
+
+# %% Reports: every attack, from the saved scores (CPU)
+def do_reports():
+    for j in jobs:
+        if j.kind != "target" or not (SCORES / j.name / "meta.json").exists():
+            continue
+        base = SCORES / f"{j.set}-s{j.seed}-{j.model}-base"
+        shadows = sorted(SCORES.glob(f"{j.set}-s{j.seed}-{j.model}-shadow*"))
+        args = ["--reference", str(base)] if (base / "records.npz").exists() else []
+        if shadows:
+            args += ["--shadows", *map(str, shadows)]
+        # --data: scores from an earlier run of this part were made in another session's folder
+        sh(sys.executable, "-m", "memaudit", "report", str(SCORES / j.name), *args,
+           "--data", str(DATASETS[(j.set, j.seed)]), "--out", str(REPORTS / f"{j.name}.json"))
+    for j in jobs:  # the chance test, where a base model has every part scored
+        if j.kind == "base" and not j.records_only and (SCORES / j.name / "meta.json").exists():
+            sh(sys.executable, "-m", "memaudit", "report", str(SCORES / j.name),
+               "--data", str(DATASETS[(j.set, j.seed)]), "--out", str(REPORTS / f"{j.name}.json"))
+
+
+t = time.time()
+do_reports()
+timings["reports"] = {"minutes": round((time.time() - t) / 60, 1)}
+package()
+
+# %% Tidy up: the data is regenerable from the seed, so it isn't kept in the output
+shutil.rmtree(CODE / "data", ignore_errors=True)
+package()
+print("done." + (f" {len(skipped)} jobs didn't fit; run this part again with this output attached." if skipped else "")
+      + " Download results.zip from the Output tab.")
