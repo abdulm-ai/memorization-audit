@@ -1,0 +1,49 @@
+{
+  "clinic-s0-smollm360m-lora": {
+    "minutes": 105.0,
+    "guessed": 170
+  },
+  "clinic-s0-smollm360m-full": {
+    "minutes": 113.2,
+    "guessed": 115
+  },
+  "clinic-s0-pythia410m-lora": {
+    "minutes": 55.2,
+    "guessed": 85
+  },
+  "clinic-s0-smollm360m-base": {
+    "minutes": 84.2,
+    "guessed": 70
+  },
+  "clinic-s0-pythia410m-base": {
+    "minutes": 42.7,
+    "guessed": 52
+  },
+  "clinic-s0-smollm135m-full": {
+    "minutes": 69.2,
+    "guessed": 46
+  },
+  "clinic-s0-smollm135m-lora": {
+    "minutes": 72.4,
+    "guessed": 41
+  },
+  "clinic-s0-pythia160m-full": {
+    "minutes": 30.9,
+    "guessed": 40
+  },
+  "clinic-s0-pythia160m-lora": {
+    "minutes": 27.9,
+    "guessed": 35
+  },
+  "clinic-s0-pythia160m-base": {
+    "minutes": 21.6,
+    "guessed": 22
+  },
+  "clinic-s0-smollm135m-base": {
+    "minutes": 53.5,
+    "guessed": 26
+  },
+  "reports": {
+    "minutes": 3.5
+  }
+}

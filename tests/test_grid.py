@@ -52,8 +52,10 @@ def test_the_grid_matches_the_pilot_settings():
 
 
 def test_every_part_fits_a_session_with_room_to_spare():
+    # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had
+    assert sorted(grid.PARTS) == list(range(1, 9))
     for p in grid.PARTS:
-        assert grid.part_minutes(p) * 1.5 < 11 * 60, p
+        assert grid.part_minutes(p) * 1.25 < 11 * 60, p
 
 
 def test_training_stops_when_every_loss_overflows(tmp_path):

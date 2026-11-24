@@ -1,7 +1,7 @@
 # %% [markdown]
 # # memorization-audit: the baseline grid
 #
-# Milestone 4 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into 7 parts, one session each
+# Milestone 4 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into 8 parts, one session each
 # (`memaudit/grid.py` lists them). This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build;
@@ -17,7 +17,7 @@
 # Needs: GPU T4 x2, internet on, and the code dataset as an input.
 
 # %% Settings
-PART = 1  # which part of the grid to run, 1 to 7: change this number for each run
+PART = 1  # which part of the grid to run, 1 to 8: change this number for each run
 REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
 
 # %% include: setup.py

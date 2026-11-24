@@ -8,8 +8,7 @@ are scored too, for the reference attack and, on seed 0, the full chance test. L
 - The other three models, 8 each, on seed 0 of both sets. Offline LiRA holds up with few shadows; online
   LiRA with 8 is noisier, and the report says so.
 
-A part is one Kaggle session (12 hours at most). The minutes are guesses for one T4, from the pilot
-(Pythia-160M) and a 2.5x slowdown for the 410M and 360M models; part 1 measures the bigger models.
+A part is one Kaggle session (12 hours at most). The minutes per job are part 1's measured times on one T4.
 """
 
 from __future__ import annotations
@@ -30,15 +29,17 @@ SEEDS = (0, 1, 2)
 SHADOWS_MAIN = 16  # Pythia-160M, every set and seed
 SHADOWS_OTHER = 8  # the other models, seed 0 only
 
-# minutes on one T4: (train full, train LoRA, score all parts, score records only, train one shadow). Guesses,
-# except what part 1's first run measured: Pythia-410M full training (27) and scoring (38), and SmolLM2-360M LoRA
-# training (32) and scoring (72)
+# Minutes on one T4, measured in part 1 (clinic, seed 0), wall clock per job including the model download:
+# (train full, train LoRA, score all parts, score records only, train one LoRA shadow). "Score all parts" is the
+# base model's time; a fine-tune scores a little faster (exposure skips its memorised 4-digit secrets), so a target
+# is the difference plus this. A shadow trains on 5,000 people against a target's 7,000.
 MINUTES = {
-    "pythia160m": (18, 13, 22, 2, 6),
-    "smollm135m": (20, 15, 26, 2, 7),
-    "pythia410m": (27, 33, 38, 3, 15),
-    "smollm360m": (45, 32, 72, 4, 15),
+    "pythia160m": (9.3, 6.3, 21.6, 2, 6),
+    "smollm135m": (15.7, 18.9, 53.5, 3, 16),
+    "pythia410m": (25.8, 12.5, 42.7, 3, 14),
+    "smollm360m": (29.0, 20.8, 84.2, 5, 24),
 }
+SET_SCALE = {"clinic": 1.0, "support": 1.1}  # support's training text is 9% longer
 
 
 @dataclass(frozen=True)
@@ -58,13 +59,15 @@ class Job:
         return f"{self.set}-s{self.seed}-{self.model}-{tail}"
 
     @property
-    def minutes(self) -> int:
+    def minutes(self) -> float:
         full, lora, score, records, shadow = MINUTES[self.model]
         if self.kind == "target":
-            return (full if self.mode == "full" else lora) + score
-        if self.kind == "base":
-            return records if self.records_only else score
-        return shadow + records
+            m = (full if self.mode == "full" else lora) + score
+        elif self.kind == "base":
+            m = records if self.records_only else score
+        else:
+            m = shadow + records
+        return m * SET_SCALE[self.set]
 
     @property
     def hf_spec(self) -> str:
@@ -101,8 +104,11 @@ PARTS: dict[int, list[Job]] = {
     4: _seed_jobs("clinic", 2, shadows=True),
     5: _seed_jobs("support", 1, shadows=True),
     6: _seed_jobs("support", 2, shadows=True),
-    7: [Job("shadow", s, 0, m, shadow=(i, SHADOWS_OTHER))
-        for s in SETS for m in ("smollm135m", "pythia410m", "smollm360m") for i in range(SHADOWS_OTHER)],
+    # the other models' shadows, one part per set (as one part they'd take about 9 hours)
+    7: [Job("shadow", "clinic", 0, m, shadow=(i, SHADOWS_OTHER))
+        for m in ("smollm135m", "pythia410m", "smollm360m") for i in range(SHADOWS_OTHER)],
+    8: [Job("shadow", "support", 0, m, shadow=(i, SHADOWS_OTHER))
+        for m in ("smollm135m", "pythia410m", "smollm360m") for i in range(SHADOWS_OTHER)],
 }
 
 
