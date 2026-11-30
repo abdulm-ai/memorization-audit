@@ -1,0 +1,74 @@
+{
+  "data": "/kaggle/working/memorization-audit/data/support/seed1",
+  "data_sha256": {
+    "people.jsonl": "5abad3f92a00311dd571c6911486b6b23cd0fa2ba32b7b198bb28b7ca3cd94c7",
+    "records.jsonl": "c6f7e0af3fc62680f37608ead477be8153c40d2b499f17e9549c281ea8bace2c",
+    "canaries.jsonl": "48132fd66ce42fa64e009f180d02e263bc66b31776e9ec9e687030e1d58533fd",
+    "train.jsonl": "4dc046ac3faf826d68fd0021f12e968aab52641b6ccb4c5fb29e26b910208810",
+    "splits.json": "b68e0ebf09324e38ee278bd0161dcf19f0ce2078a28414fc777e5b1309b87595",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  },
+  "score_config": {
+    "parts": [
+      "records"
+    ],
+    "neighbours": 4,
+    "exposure_samples": 2000,
+    "enumerate_refs": 20,
+    "enumerate": true,
+    "canaries_per_count": null,
+    "swap_names": 5,
+    "extract_limit": null,
+    "extract_samples": 16,
+    "extract_top_k": 40,
+    "extract_sample_limit": 2000,
+    "free_samples": 4000,
+    "free_tokens": 160,
+    "max_len": 256,
+    "seed": 0,
+    "tokens_per_batch": 8192,
+    "gen_batch": 64
+  },
+  "seconds": {
+    "records": 85.1
+  },
+  "fp32_fallbacks": {
+    "logprobs": 0,
+    "generate": 0
+  },
+  "run": "support-s1-pythia160m-shadow15of16",
+  "config": {
+    "hash": "6626fbc1a5a6618d",
+    "name": "support-s1-pythia160m-shadow15of16",
+    "data": "/kaggle/working/memorization-audit/data/support/seed1",
+    "model": "EleutherAI/pythia-160m",
+    "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+    "mode": "lora",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.0,
+    "lora_targets": "all-linear",
+    "epochs": 3,
+    "batch_size": 16,
+    "lr": 0.0005,
+    "weight_decay": 0.0,
+    "warmup_steps": 100,
+    "max_grad_norm": 1.0,
+    "max_len": 256,
+    "length_bucketing": true,
+    "precision": "fp16",
+    "seed": 15,
+    "exclude_forget": null,
+    "include_canaries": true,
+    "shadow_index": 15,
+    "shadow_count": 16,
+    "eval_every": 100000,
+    "eval_records": 100,
+    "ckpt_every": 0,
+    "log_every": 25,
+    "threads": null,
+    "device": "auto",
+    "max_steps": null
+  },
+  "trained": true
+}

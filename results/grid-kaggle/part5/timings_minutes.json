@@ -1,0 +1,117 @@
+{
+  "support-s1-smollm360m-lora": {
+    "minutes": 127.0,
+    "guessed": 115.50000000000001
+  },
+  "support-s1-smollm360m-full": {
+    "minutes": 132.2,
+    "guessed": 124.52000000000001
+  },
+  "support-s1-smollm135m-lora": {
+    "minutes": 82.5,
+    "guessed": 79.64000000000001
+  },
+  "support-s1-smollm135m-full": {
+    "minutes": 80.9,
+    "guessed": 76.12
+  },
+  "support-s1-pythia410m-lora": {
+    "minutes": 67.3,
+    "guessed": 60.720000000000006
+  },
+  "support-s1-pythia410m-full": {
+    "minutes": 73.9,
+    "guessed": 75.35000000000001
+  },
+  "support-s1-pythia160m-full": {
+    "minutes": 34.7,
+    "guessed": 33.99
+  },
+  "support-s1-pythia160m-lora": {
+    "minutes": 33.2,
+    "guessed": 30.690000000000005
+  },
+  "support-s1-pythia160m-shadow00of16": {
+    "minutes": 8.2,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow01of16": {
+    "minutes": 8.1,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow02of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow03of16": {
+    "minutes": 8.2,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow04of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow05of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow06of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow07of16": {
+    "minutes": 8.0,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow08of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow09of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow10of16": {
+    "minutes": 8.2,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow11of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow12of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow13of16": {
+    "minutes": 8.3,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow14of16": {
+    "minutes": 8.2,
+    "guessed": 8.8
+  },
+  "support-s1-pythia160m-shadow15of16": {
+    "minutes": 8.2,
+    "guessed": 8.8
+  },
+  "support-s1-smollm135m-base": {
+    "minutes": 2.9,
+    "guessed": 3.3000000000000003
+  },
+  "support-s1-smollm360m-base": {
+    "minutes": 5.6,
+    "guessed": 5.5
+  },
+  "support-s1-pythia410m-base": {
+    "minutes": 3.1,
+    "guessed": 3.3000000000000003
+  },
+  "support-s1-pythia160m-base": {
+    "minutes": 1.5,
+    "guessed": 2.2
+  },
+  "reports": {
+    "minutes": 2.5
+  }
+}

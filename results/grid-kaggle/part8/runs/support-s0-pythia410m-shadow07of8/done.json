@@ -1,0 +1,8 @@
+{
+  "steps": 3288,
+  "active_seconds": 759.2,
+  "active_hours": 0.211,
+  "tokens_per_epoch": 1399710,
+  "tokens_per_s": 5531.1,
+  "skipped_steps": 5
+}

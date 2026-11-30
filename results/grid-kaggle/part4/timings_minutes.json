@@ -1,0 +1,117 @@
+{
+  "clinic-s2-smollm360m-lora": {
+    "minutes": 112.6,
+    "guessed": 105.0
+  },
+  "clinic-s2-smollm360m-full": {
+    "minutes": 115.6,
+    "guessed": 113.2
+  },
+  "clinic-s2-smollm135m-lora": {
+    "minutes": 70.4,
+    "guessed": 72.4
+  },
+  "clinic-s2-smollm135m-full": {
+    "minutes": 68.7,
+    "guessed": 69.2
+  },
+  "clinic-s2-pythia410m-lora": {
+    "minutes": 60.3,
+    "guessed": 55.2
+  },
+  "clinic-s2-pythia410m-full": {
+    "minutes": 69.0,
+    "guessed": 68.5
+  },
+  "clinic-s2-pythia160m-full": {
+    "minutes": 31.5,
+    "guessed": 30.900000000000002
+  },
+  "clinic-s2-pythia160m-lora": {
+    "minutes": 29.8,
+    "guessed": 27.900000000000002
+  },
+  "clinic-s2-pythia160m-shadow00of16": {
+    "minutes": 7.9,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow01of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow02of16": {
+    "minutes": 7.9,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow03of16": {
+    "minutes": 7.8,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow04of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow05of16": {
+    "minutes": 7.9,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow06of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow07of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow08of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow09of16": {
+    "minutes": 7.9,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow10of16": {
+    "minutes": 7.8,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow11of16": {
+    "minutes": 7.8,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow12of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow13of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-pythia160m-shadow14of16": {
+    "minutes": 7.9,
+    "guessed": 8.0
+  },
+  "clinic-s2-smollm360m-base": {
+    "minutes": 5.3,
+    "guessed": 5.0
+  },
+  "clinic-s2-pythia160m-shadow15of16": {
+    "minutes": 8.0,
+    "guessed": 8.0
+  },
+  "clinic-s2-smollm135m-base": {
+    "minutes": 2.8,
+    "guessed": 3.0
+  },
+  "clinic-s2-pythia410m-base": {
+    "minutes": 3.2,
+    "guessed": 3.0
+  },
+  "clinic-s2-pythia160m-base": {
+    "minutes": 1.5,
+    "guessed": 2.0
+  },
+  "reports": {
+    "minutes": 2.4
+  }
+}

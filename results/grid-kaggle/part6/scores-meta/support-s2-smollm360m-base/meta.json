@@ -1,0 +1,42 @@
+{
+  "data": "/kaggle/working/memorization-audit/data/support/seed2",
+  "data_sha256": {
+    "people.jsonl": "1c489c9fc1aa184e5dd1202015939847c6b8d878dc0c19ff8d73ef75f22451bb",
+    "records.jsonl": "19dfcc532029c2f3363a8c3871179e5d5e9ca1eeb24664df874ceb9a97b628f0",
+    "canaries.jsonl": "b1a2f9f48f057cbee92dd6d83d9cacb3c2a2999932283dbe7034f60e4a33ae82",
+    "train.jsonl": "f6123af36e9d742f5447d84b6946b2801079999055c5671743b6d985491608ce",
+    "splits.json": "150138e12015690a8523ea39dd1be69123426e8b51f13af37d7b413bb786f02a",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  },
+  "score_config": {
+    "parts": [
+      "records"
+    ],
+    "neighbours": 4,
+    "exposure_samples": 2000,
+    "enumerate_refs": 20,
+    "enumerate": true,
+    "canaries_per_count": null,
+    "swap_names": 5,
+    "extract_limit": null,
+    "extract_samples": 16,
+    "extract_top_k": 40,
+    "extract_sample_limit": 2000,
+    "free_samples": 4000,
+    "free_tokens": 160,
+    "max_len": 256,
+    "seed": 0,
+    "tokens_per_batch": 8192,
+    "gen_batch": 64
+  },
+  "seconds": {
+    "records": 327.1
+  },
+  "fp32_fallbacks": {
+    "logprobs": 0,
+    "generate": 0
+  },
+  "model": "HuggingFaceTB/SmolLM2-360M",
+  "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49",
+  "trained": false
+}

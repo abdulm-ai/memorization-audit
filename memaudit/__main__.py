@@ -69,7 +69,18 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--data", type=Path, help="the dataset, if not where it was when scored")
     r.add_argument("--out", type=Path, required=True)
 
+    m = sub.add_parser("summary", help="the grid's reports as one table: per run, and mean and SD over seeds")
+    m.add_argument("dirs", type=Path, nargs="+", help="part folders, each with reports/ (and maybe reports-lira/)")
+    m.add_argument("--out", type=Path, required=True)
+
     a = ap.parse_args(argv)
+    if a.cmd == "summary":
+        from .summary import aggregate, collect, write
+
+        rows = collect(a.dirs)
+        write(rows, aggregate(rows), a.out)
+        print(f"{len(rows)} reports; wrote {a.out}/runs.csv and aggregate.json")
+        return 0
     if a.cmd == "score":
         from .attack import PARTS, ScoreConfig, load_model, score
 
