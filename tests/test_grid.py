@@ -18,7 +18,7 @@ def test_every_run_is_defined_once():
     jobs = grid.all_jobs()
     names = [j.name for j in jobs]
     assert len(names) == len(set(names))
-    kinds = Counter(j.kind for j in jobs)
+    kinds = Counter(j.kind for j in jobs if not j.variant)
     # 2 sets x 3 seeds x 4 models x 2 modes; a base model per set, seed and model
     assert kinds["target"] == 48 and kinds["base"] == 24
     # Pythia-160M: 16 shadows per set and seed, except clinic seed 0 (from milestone 3); others: 8 on seed 0
@@ -52,10 +52,40 @@ def test_the_grid_matches_the_pilot_settings():
 
 
 def test_every_part_fits_a_session_with_room_to_spare():
-    # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had
-    assert sorted(grid.PARTS) == list(range(1, 9))
+    # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
+    # part 9 is mostly DP, which is still a guess, so it gets 2x
+    assert sorted(grid.PARTS) == list(range(1, 13))
     for p in grid.PARTS:
-        assert grid.part_minutes(p) * 1.25 < 11 * 60, p
+        assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
+
+
+def test_mitigation_jobs():
+    m5 = [j for p in (10, 11, 12) for j in grid.PARTS[p]]
+    assert len(m5) == 3 * 14 and {j.model for j in m5} == set(grid.M5_MODELS)
+    by = Counter((j.set, j.mode, j.variant) for j in m5)
+    assert by[("support", "full", "cap1")] == 6 and by[("clinic", "full", "cap1")] == 0
+    assert by[("clinic", "lora", "r64")] == 6 and by[("support", "lora", "r4")] == 6
+    cap = grid.Job("target", "support", 1, "pythia410m", "full", variant="cap1")
+    assert cap.name == "support-s1-pythia410m-full-cap1" and cap.data_variant == "cap1"
+    assert "exposure" not in cap.score_parts and grid.Job("target", "support", 1, "pythia410m", "full",
+                                                           variant="presidio").score_parts is None
+    r4 = grid.Job("target", "clinic", 0, "pythia160m", "lora", variant="r4").train_config("d")
+    assert (r4["lora_r"], r4["lora_alpha"], r4["lr"]) == (4, 8, 5e-4)
+
+
+def test_dp_variants_make_valid_configs(tmp_path):
+    for v, want in [("dprec-e8", ("record", 8.0, 256, 5e-5, "fp16")), ("dpper-inf", ("person", None, 256, 5e-5, "fp16")),
+                    ("dprec-e1-b1024-lr3e-4", ("record", 1.0, 1024, 3e-4, "fp16")),
+                    ("dprec-e8-fp32", ("record", 8.0, 256, 5e-5, "fp32"))]:
+        cfg = grid.Job("probe", "support", 0, "pythia160m", "full", variant=v).train_config("d")
+        (tmp_path / "c.json").write_text(json.dumps(cfg))
+        c = TrainConfig.load(tmp_path / "c.json")
+        assert (c.dp, c.dp_epsilon, c.dp_batch, c.lr, c.precision) == want, v
+        assert c.warmup_steps < 1
+    with pytest.raises(ValueError):
+        grid.variant_settings("dprec-e8-b", "full")
+    probe = grid.Job("probe", "support", 0, "pythia410m", "lora", variant="dprec-e8", max_steps=10)
+    assert probe.name.endswith("-lora-dprec-e8-10steps") and probe.train_config("d")["max_steps"] == 10
 
 
 def test_training_stops_when_every_loss_overflows(tmp_path):

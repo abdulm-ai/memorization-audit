@@ -204,6 +204,27 @@ def _mean_ci(x: list[float], boot: int = 1000, seed: int = 0) -> dict:
             "ci": [float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))]}
 
 
+def utility(tr: dict, members: set[str], nonmembers: set[str]) -> dict:
+    """Mean token loss outside the identifier spans, per person, then over people.
+
+    The held-out number is what a mitigation costs: how well the model predicts a new person's record, apart from
+    the identifiers it can't know. Rule accuracy can't show it (100% in every baseline), and the plain loss counts
+    the identifiers, which a scrubbed model never learned to write. Names stay in, since the scores don't mark
+    them; a model trained with names scrubbed pays for that here too.
+    """
+    nll = tr["nll_sum"].astype(float).copy()
+    ntok = tr["n_tok"].astype(float).copy()
+    np.subtract.at(nll, tr["span_record"], tr["span_nll"])
+    np.subtract.at(ntok, tr["span_record"], tr["span_ntok"])
+    per = defaultdict(list)
+    for p, a, b in zip(tr["pid"], nll, ntok):
+        if b > 0:
+            per[p].append((a, b))
+    loss = {p: sum(a for a, _ in v) / sum(b for _, b in v) for p, v in per.items()}
+    return {"heldout_loss_outside_ids": _mean_ci([loss[p] for p in nonmembers if p in loss], boot=200),
+            "member_loss_outside_ids": _mean_ci([loss[p] for p in members if p in loss], boot=200)}
+
+
 def report(target: Path, reference: Path | None = None, shadows: list[Path] = (), boot: int = 1000,
            data: Path | None = None) -> dict:
     """Every metric from saved scores. `data` overrides the dataset path saved at scoring time (e.g. on Kaggle)."""
@@ -237,6 +258,7 @@ def report(target: Path, reference: Path | None = None, shadows: list[Path] = ()
                 by_field[f]["mean_bits_member"] = float(np.mean([-s[p] for p in members if p in s]))
                 by_field[f]["mean_bits_nonmember"] = float(np.mean([-s[p] for p in nonmembers if p in s]))
         out["mia_id_loss_by_field"] = by_field
+        out["utility"] = utility(tr, members, nonmembers)
 
     # exposure
     if (target / "exposure.jsonl").exists():

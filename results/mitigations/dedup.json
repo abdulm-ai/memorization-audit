@@ -1,0 +1,166 @@
+{
+ "data/clinic/seed0": {
+  "rows": {
+   "record": 20870,
+   "canary": 2540
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400
+   },
+   "records_removed_share": 0.0,
+   "records_whose_twin_is_the_same_person": 0,
+   "people_losing_a_record": 0
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 1804
+   },
+   "records_removed_share": 0.08643986583612841,
+   "records_whose_twin_is_the_same_person": 324,
+   "people_losing_a_record": 1491
+  }
+ },
+ "data/clinic/seed1": {
+  "rows": {
+   "record": 21406,
+   "canary": 2540
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400,
+    "record": 1
+   },
+   "records_removed_share": 4.671587405400355e-05,
+   "records_whose_twin_is_the_same_person": 1,
+   "people_losing_a_record": 1
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 1863
+   },
+   "records_removed_share": 0.08703167336260861,
+   "records_whose_twin_is_the_same_person": 282,
+   "people_losing_a_record": 1481
+  }
+ },
+ "data/clinic/seed2": {
+  "rows": {
+   "canary": 2540,
+   "record": 21141
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400
+   },
+   "records_removed_share": 0.0,
+   "records_whose_twin_is_the_same_person": 0,
+   "people_losing_a_record": 0
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 1816
+   },
+   "records_removed_share": 0.08589943711271936,
+   "records_whose_twin_is_the_same_person": 324,
+   "people_losing_a_record": 1482
+  }
+ },
+ "data/support/seed0": {
+  "rows": {
+   "record": 21202,
+   "canary": 2540
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400
+   },
+   "records_removed_share": 0.0,
+   "records_whose_twin_is_the_same_person": 0,
+   "people_losing_a_record": 0
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 2062
+   },
+   "records_removed_share": 0.0972549759456655,
+   "records_whose_twin_is_the_same_person": 1502,
+   "people_losing_a_record": 1524
+  }
+ },
+ "data/support/seed1": {
+  "rows": {
+   "record": 20928,
+   "canary": 2540
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400
+   },
+   "records_removed_share": 0.0,
+   "records_whose_twin_is_the_same_person": 0,
+   "people_losing_a_record": 0
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 1977
+   },
+   "records_removed_share": 0.09446674311926606,
+   "records_whose_twin_is_the_same_person": 1422,
+   "people_losing_a_record": 1458
+  }
+ },
+ "data/support/seed2": {
+  "rows": {
+   "record": 21352,
+   "canary": 2540
+  },
+  "people": 7000,
+  "exact": {
+   "canary": 2400
+  },
+  "near@0.8": {
+   "removed": {
+    "canary": 2400,
+    "record": 1
+   },
+   "records_removed_share": 4.683402023229674e-05,
+   "records_whose_twin_is_the_same_person": 1,
+   "people_losing_a_record": 1
+  },
+  "near@0.5": {
+   "removed": {
+    "canary": 2400,
+    "record": 2091
+   },
+   "records_removed_share": 0.09792993630573249,
+   "records_whose_twin_is_the_same_person": 1495,
+   "people_losing_a_record": 1524
+  }
+ }
+}

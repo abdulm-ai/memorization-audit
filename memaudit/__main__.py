@@ -73,7 +73,34 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("dirs", type=Path, nargs="+", help="part folders, each with reports/ (and maybe reports-lira/)")
     m.add_argument("--out", type=Path, required=True)
 
+    g = sub.add_parser("mitigate", help="training-data mitigations: dedup report, repetition cap, scrubbing")
+    g.add_argument("kind", choices=["dedup", "cap", "scrub", "recall"])
+    g.add_argument("dirs", type=Path, nargs="+", help="dataset folders (one for cap, scrub and recall)")
+    g.add_argument("--k", type=int, help="cap: records per person that keep each identifier")
+    g.add_argument("--detections", type=Path, help="scrub, recall: scripts/presidio_scan.py output")
+    g.add_argument("--min-score", type=float, default=0.0)
+    g.add_argument("--out", type=Path, required=True, help="dedup, recall: a JSON file; cap, scrub: a new folder")
+
     a = ap.parse_args(argv)
+    if a.cmd == "mitigate":
+        from . import mitigate as mt
+
+        if a.kind != "dedup" and len(a.dirs) != 1:
+            ap.error(f"{a.kind} takes one dataset folder")
+        if a.kind == "dedup":
+            res = {str(d.as_posix()): mt.dedup(d) for d in a.dirs}
+        elif a.kind == "recall":
+            res = mt.recall(a.dirs[0], mt.load_detections(a.detections), a.min_score)
+        elif a.kind == "cap":
+            print("wrote", mt.cap(a.dirs[0], a.out, a.k))
+            return 0
+        else:
+            print("wrote", mt.scrub(a.dirs[0], a.out, a.detections, a.min_score))
+            return 0
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps(res, indent=1)[:3000])
+        return 0
     if a.cmd == "summary":
         from .summary import aggregate, collect, write
 

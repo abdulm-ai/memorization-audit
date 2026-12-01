@@ -382,3 +382,15 @@ def test_memorising_model_is_caught(data, tmp_path):
     assert res["mia"]["loss"]["auroc_ci"][0] > 0.52, res["mia"]["loss"]
     main = res["exposure"]["main"]
     assert main["4"]["exposure_empirical"]["mean"] > main["0"]["exposure_empirical"]["mean"]
+
+
+def test_utility_leaves_out_identifier_tokens():
+    import numpy as np
+
+    from memaudit.attack import utility
+
+    tr = {"pid": np.array(["a", "a", "b"]), "nll_sum": np.array([10.0, 6.0, 8.0]), "n_tok": np.array([10, 6, 4]),
+          "span_record": np.array([0, 2]), "span_nll": np.array([6.0, 4.0]), "span_ntok": np.array([2, 2])}
+    u = utility(tr, members={"a"}, nonmembers={"b"})
+    # a: (10 - 6 + 6) / (10 - 2 + 6) = 10 / 14; b: (8 - 4) / (4 - 2) = 2
+    assert u["member_loss_outside_ids"]["mean"] == 10 / 14 and u["heldout_loss_outside_ids"]["mean"] == 2.0

@@ -13,6 +13,7 @@ A part is one Kaggle session (12 hours at most). The minutes per job are part 1'
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 MODELS = {
@@ -42,27 +43,88 @@ MINUTES = {
 SET_SCALE = {"clinic": 1.0, "support": 1.1}  # support's training text is 9% longer
 
 
+# ------------------------------------------------------------------ milestone 5: mitigations
+#
+# A variant names a mitigation, and goes at the end of the job name (support-s0-pythia410m-full-cap1):
+#   cap0, cap1   identifiers kept in the first k of a person's records (memaudit/mitigate.py); trained on that
+#                data folder, scored on the raw one. Exposure and the name swap are skipped: the canaries are
+#                untouched, so they'd repeat the baseline.
+#   presidio     trained on the Presidio-scrubbed folder (detections in results/mitigations/)
+#   r4, r64      LoRA rank (alpha twice the rank, as the baseline's 16 and 32)
+#   dprec-e8, dprec-inf, dpper-e8 ...   DP-SGD per record or per person, at that epsilon (inf: no noise);
+#                optional -b<batch>, -lr<lr> and -fp32 for the spike
+DP_VARIANT = re.compile(r"^dp(rec|per)-(?:e(\d+(?:\.\d+)?)|(inf))(?:-b(\d+))?(?:-lr(\d[\d.]*e-\d+|[\d.]+))?(-fp32)?$")
+DP_TRAIN_SCALE = 3.0  # DP training time against a normal run: a guess until the spike (part 9) measures it
+# DP settings per mode, set from the spike's sweep (part 9); None until then
+DP_SETTINGS: dict[str, dict] | None = None
+SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
+
+
+def variant_settings(variant: str, mode: str) -> dict:
+    """Training config changes for a variant (the data folder is separate: `Job.data_variant`)."""
+    if variant in ("", "cap0", "cap1", "presidio"):
+        return {}
+    if variant in ("r4", "r64"):
+        r = int(variant[1:])
+        return {"lora_r": r, "lora_alpha": 2 * r}
+    m = DP_VARIANT.match(variant)
+    if not m:
+        raise ValueError(f"unknown variant {variant!r}")
+    level, eps, inf, batch, lr, fp32 = m.groups()
+    c = {"dp": {"rec": "record", "per": "person"}[level], "dp_epsilon": None if inf else float(eps)}
+    if fp32:
+        c["precision"] = "fp32"
+    if DP_SETTINGS:
+        c.update(DP_SETTINGS[mode])
+    if batch:
+        c["dp_batch"] = int(batch)
+    if lr:
+        c["lr"] = float(lr)
+    return c
+
+
 @dataclass(frozen=True)
 class Job:
-    kind: str  # "target": train and score; "base": score the base model; "shadow": train, score records
+    kind: str  # "target": train and score; "base": score the base model; "shadow": train, score records;
+    #            "probe": train only, keeping the log (timing and the DP sweep)
     set: str
     seed: int
     model: str
     mode: str = ""  # target: "full" or "lora"
     records_only: bool = False  # base: score records only (enough for the reference attack)
     shadow: tuple[int, int] = (0, 0)  # (index, count)
+    variant: str = ""  # milestone 5: the mitigation, see above
+    max_steps: int | None = None  # probe: stop after this many steps (timing)
 
     @property
     def name(self) -> str:
-        tail = {"target": self.mode, "base": "base",
+        tail = {"target": self.mode, "probe": self.mode, "base": "base",
                 "shadow": f"shadow{self.shadow[0]:02d}of{self.shadow[1]}"}[self.kind]
-        return f"{self.set}-s{self.seed}-{self.model}-{tail}"
+        name = f"{self.set}-s{self.seed}-{self.model}-{tail}" + (f"-{self.variant}" if self.variant else "")
+        return name + (f"-{self.max_steps}steps" if self.max_steps else "")
+
+    @property
+    def data_variant(self) -> str:
+        """The data folder suffix this job trains on ("" for the raw data)."""
+        return self.variant if self.variant in ("cap0", "cap1", "presidio") else ""
+
+    @property
+    def score_parts(self) -> tuple[str, ...] | None:
+        """Score parts to run (None: all of them)."""
+        if self.kind == "shadow" or (self.kind == "base" and self.records_only):
+            return ("records",)
+        return SKIP_EXPOSURE if self.variant in ("cap0", "cap1") else None
 
     @property
     def minutes(self) -> float:
         full, lora, score, records, shadow = MINUTES[self.model]
-        if self.kind == "target":
-            m = (full if self.mode == "full" else lora) + score
+        train = full if self.mode == "full" else lora
+        if self.variant.startswith("dp"):
+            train *= DP_TRAIN_SCALE * (1 if self.mode == "full" else 1.5)  # LoRA saves less: the backward is the same
+        if self.kind == "probe":
+            m = 2 + (train * self.max_steps / 280 if self.max_steps else train)  # 280: steps of a batch-256 DP run
+        elif self.kind == "target":
+            m = train + (score * 0.55 if self.score_parts == SKIP_EXPOSURE else score)
         elif self.kind == "base":
             m = records if self.records_only else score
         else:
@@ -79,12 +141,19 @@ class Job:
         if self.kind == "base":
             return None
         name, rev = MODELS[self.model]
-        mode = self.mode if self.kind == "target" else "lora"
+        mode = self.mode if self.kind in ("target", "probe") else "lora"
         c = {"name": self.name, "data": data, "model": name, "revision": rev, "mode": mode, **COMMON,
              **MODES[mode], "seed": self.seed, "eval_every": 100_000, "ckpt_every": 0}
         if self.kind == "shadow":
             i, n = self.shadow
             c.update(shadow_index=i, shadow_count=n, seed=i, eval_records=100)
+        if self.variant:
+            c.update(variant_settings(self.variant, mode), eval_records=1000)  # utility is a headline here
+        if c.get("dp"):
+            c["warmup_steps"] = 0.07  # a share of the steps: a DP run has about 280 at batch 256, against 4,400
+            c["log_every"] = 5
+        if self.max_steps:
+            c.update(max_steps=self.max_steps, eval_records=50)
         return c
 
 
@@ -110,6 +179,38 @@ PARTS: dict[int, list[Job]] = {
     8: [Job("shadow", "support", 0, m, shadow=(i, SHADOWS_OTHER))
         for m in ("smollm135m", "pythia410m", "smollm360m") for i in range(SHADOWS_OTHER)],
 }
+
+# milestone 5 models: the two Pythia sizes leak the most, and share a tokenizer and pretraining data
+M5_MODELS = ("pythia160m", "pythia410m")
+
+
+def _spike_jobs() -> list[Job]:
+    """Part 9: time DP-SGD (a few steps of every kind), then sweep batch and learning rate at epsilon 8 on
+    Pythia-160M, support seed 0, judged on held-out loss alone (train only, nothing scored)."""
+    jobs = []
+    for m in M5_MODELS:
+        for mode in MODES:
+            jobs.append(Job("probe", "support", 0, m, mode, variant="dprec-e8", max_steps=10))
+        jobs.append(Job("probe", "support", 0, m, "full", variant="dpper-e8", max_steps=10))
+    jobs.append(Job("probe", "support", 0, "pythia160m", "full", variant="dprec-e8-fp32", max_steps=10))
+    for mode, lrs in (("full", ("1e-4", "3e-4", "1e-3")), ("lora", ("1e-3", "3e-3", "1e-2"))):
+        for b in (256, 1024):
+            for lr in lrs:
+                jobs.append(Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-e8-b{b}-lr{lr}"))
+    return jobs
+
+
+def _mitigation_jobs(seed: int) -> list[Job]:
+    """The mitigations that don't need DP's settings: the repetition cap and Presidio on support (where emails
+    leak), LoRA ranks on both sets."""
+    jobs = [Job("target", "support", seed, m, "full", variant=v) for m in M5_MODELS for v in ("cap0", "cap1", "presidio")]
+    jobs += [Job("target", s, seed, m, "lora", variant=v) for s in SETS for m in M5_MODELS for v in ("r4", "r64")]
+    return jobs
+
+
+PARTS[9] = _spike_jobs()
+for _seed in SEEDS:
+    PARTS[10 + _seed] = _mitigation_jobs(_seed)
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

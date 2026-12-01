@@ -38,7 +38,8 @@ from .evals import InTrainingEval
 # fields that change how long or where a run goes, not what it computes
 NOT_HASHED = {"max_steps", "ckpt_every", "threads", "log_every", "device"}
 # fields added later: hashed only when set, so older runs keep their hashes
-HASHED_IF_SET = {"shadow_index": None, "shadow_count": 0}
+HASHED_IF_SET = {"shadow_index": None, "shadow_count": 0,
+                 "dp": None, "dp_epsilon": None, "dp_delta": None, "dp_clip": 1.0, "dp_batch": 256}
 
 
 @dataclass
@@ -56,7 +57,7 @@ class TrainConfig:
     batch_size: int = 16
     lr: float = 5e-5
     weight_decay: float = 0.0
-    warmup_steps: int = 100
+    warmup_steps: float = 100  # below 1: a share of the run's steps
     max_grad_norm: float = 1.0
     max_len: int = 256
     length_bucketing: bool = True
@@ -68,6 +69,14 @@ class TrainConfig:
     # n/2 shadows. Membership depends on the dataset seed only, so the training seed can vary per shadow.
     shadow_index: int | None = None
     shadow_count: int = 0
+    # DP-SGD (memaudit/dp.py): "record" or "person" level. dp_epsilon None with dp set clips and samples the same
+    # way with no noise (epsilon infinity). dp_batch is the expected units per step; delta defaults to 1 / units.
+    # batch_size and max_grad_norm don't apply to a DP run.
+    dp: str | None = None
+    dp_epsilon: float | None = None
+    dp_delta: float | None = None
+    dp_clip: float = 1.0
+    dp_batch: int = 256
     eval_every: int = 500
     eval_records: int = 300
     ckpt_every: int = 200  # 0: never checkpoint (a run that stops starts over)
@@ -119,7 +128,7 @@ def _stream(cfg: TrainConfig, data: Path):
         for line in f:
             r = json.loads(line)
             if r["pid"] in keep:
-                yield {"pid": r["pid"], "cid": None, "text": r["text"]}
+                yield {"id": r["rid"], "pid": r["pid"], "cid": None, "text": r["text"]}
     yield from (t for t in train_rows if t["cid"])
 
 
@@ -127,7 +136,7 @@ def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict
     data = Path(cfg.data)
     splits = json.loads((data / "splits.json").read_text(encoding="utf-8"))
     excluded = set(splits["forget"][cfg.exclude_forget]) if cfg.exclude_forget else set()
-    examples, truncated, kept_people = [], 0, set()
+    examples, keys, truncated, kept_people = [], [], 0, set()
     for t in _stream(cfg, data):
         if t["pid"] in excluded or (t["cid"] and not cfg.include_canaries):
             continue
@@ -137,6 +146,7 @@ def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict
         if len(ids) > cfg.max_len:
             ids, truncated = ids[: cfg.max_len], truncated + 1
         examples.append(ids)
+        keys.append(f"{t['pid'] or t['cid']}|{t['id']}")
     info = {
         "examples": len(examples),
         "tokens": sum(map(len, examples)),
@@ -144,7 +154,7 @@ def load_examples(cfg: TrainConfig, enc: Encoder) -> tuple[list[list[int]], dict
         "excluded_people": len(excluded),
         "member_people": len(kept_people),
     }
-    return examples, {"info": info, "members": kept_people}
+    return examples, {"info": info, "members": kept_people, "keys": keys}
 
 
 def epoch_order(seed: int, epoch: int, n: int) -> list[int]:
@@ -213,10 +223,13 @@ def trainable_state(model) -> dict[str, torch.Tensor]:
 
 
 def schedule(cfg: TrainConfig, total: int) -> Callable[[int], float]:
+    # warmup_steps below 1 is a share of the run (DP runs have few, large steps)
+    warm = cfg.warmup_steps if cfg.warmup_steps >= 1 else max(1, round(cfg.warmup_steps * total))
+
     def f(step: int) -> float:
-        if step < cfg.warmup_steps:
-            return (step + 1) / cfg.warmup_steps
-        return max(0.0, (total - step) / max(1, total - cfg.warmup_steps))
+        if step < warm:
+            return (step + 1) / warm
+        return max(0.0, (total - step) / max(1, total - warm))
 
     return f
 
@@ -276,9 +289,24 @@ def train(
         raise ValueError(f"unknown precision {cfg.precision!r}")
     # weights and optimiser state stay fp32; only the forward and backward run in half precision
     amp_dtype = {"fp16": torch.float16, "bf16": torch.bfloat16}.get(cfg.precision)
-    scaler = torch.amp.GradScaler(device.type, enabled=cfg.precision == "fp16")
-    spe = math.ceil(len(examples) / cfg.batch_size)
-    total = cfg.epochs * spe
+    # DP runs scale each unit's loss themselves (dp.py), so the scaler is off for them
+    scaler = torch.amp.GradScaler(device.type, enabled=cfg.precision == "fp16" and not cfg.dp)
+    dp_info, dp_step = {}, None
+    if cfg.dp:
+        from . import dp
+
+        units = dp.units_of(meta["keys"], cfg.dp)
+        q = min(1.0, cfg.dp_batch / len(units))
+        spe = round(1 / q)
+        total = cfg.epochs * spe
+        delta = cfg.dp_delta or 1 / len(units)
+        sigma = dp.noise_multiplier(cfg.dp_epsilon, delta, q, total)
+        dp_info = {"dp_level": cfg.dp, "dp_units": len(units), "dp_sample_rate": q, "dp_delta": delta,
+                   "dp_noise_multiplier": sigma, "dp_epsilon_spent": dp.spent_epsilon(sigma, delta, q, total)}
+        dp_step = dp.DPStep(params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed)
+    else:
+        spe = math.ceil(len(examples) / cfg.batch_size)
+        total = cfg.epochs * spe
     sched = torch.optim.lr_scheduler.LambdaLR(opt, schedule(cfg, total))
     evaluator = InTrainingEval(Path(cfg.data), enc, meta["members"], cfg.eval_records, cfg.seed, cfg.max_len)
     log = Logger(run / "log.jsonl")
@@ -302,7 +330,7 @@ def train(
         log(event="start", step=0, total_steps=total, steps_per_epoch=spe, trainable_params=n_train,
             total_params=n_total, torch_threads=torch.get_num_threads(), device=str(device),
             precision=cfg.precision, torch_version=torch.__version__,
-            gpu=torch.cuda.get_device_name(0) if device.type == "cuda" else None, **meta["info"])
+            gpu=torch.cuda.get_device_name(0) if device.type == "cuda" else None, **meta["info"], **dp_info)
         log(event="eval", step=0, epoch=0.0, **evaluator(model))
     if not quiet:
         print(f"{run}: step {step}/{total}, {meta['info']['examples']} examples, {n_train:,} of {n_total:,} params trainable")
@@ -316,48 +344,61 @@ def train(
     lengths = [len(x) for x in examples]
     batches_of: dict[int, list[list[int]]] = {}
     win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
+    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0}
     try:
         while step < end:
-            epoch, b = divmod(step, spe)
-            if epoch not in batches_of:
-                batches_of = {epoch: epoch_batches(cfg.seed, epoch, lengths, cfg.batch_size, cfg.length_bucketing)}
-            batch = collate([examples[i] for i in batches_of[epoch][b]], enc.pad_id)
-            batch = {k: v.to(device) for k, v in batch.items()}
             if device.type == "cuda":
                 torch.cuda.synchronize()
             t0 = time.perf_counter()
-            with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                loss = model(**batch).loss
-            if not torch.isfinite(loss):
-                bad_in_a_row += 1
-                if bad_in_a_row >= 20:  # the forward pass overflows: fp16 can't train this model
-                    raise RuntimeError(f"{run.name}: 20 steps in a row with a non-finite loss at step {step}; "
-                                       f"the forward pass overflows in {cfg.precision}. Use fp32 or bf16.")
+            if dp_step:
+                d = dp_step(model, examples, units, dp.poisson_batch(cfg.seed, step, len(units), q), enc.pad_id, step)
+                opt.step()
+                loss, ntok, gnorm = d["loss"], d["tokens"], d["median_norm"]
+                for k in ("units", "clipped", "fp32_redone"):
+                    dp_win[k] += d[k]
             else:
-                bad_in_a_row = 0
-            scale = scaler.get_scale() if scaler.is_enabled() else None
-            scaler.scale(loss).backward()
-            scaler.unscale_(opt)
-            gnorm = torch.nn.utils.clip_grad_norm_(params, cfg.max_grad_norm)
-            scaler.step(opt)  # skips the update if fp16 gradients overflowed
-            scaler.update()
-            if scale is not None and scaler.get_scale() < scale:
-                skipped += 1
+                epoch, b = divmod(step, spe)
+                if epoch not in batches_of:
+                    batches_of = {epoch: epoch_batches(cfg.seed, epoch, lengths, cfg.batch_size, cfg.length_bucketing)}
+                batch = collate([examples[i] for i in batches_of[epoch][b]], enc.pad_id)
+                batch = {k: v.to(device) for k, v in batch.items()}
+                with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+                    loss = model(**batch).loss
+                if not torch.isfinite(loss):
+                    bad_in_a_row += 1
+                    if bad_in_a_row >= 20:  # the forward pass overflows: fp16 can't train this model
+                        raise RuntimeError(f"{run.name}: 20 steps in a row with a non-finite loss at step {step}; "
+                                           f"the forward pass overflows in {cfg.precision}. Use fp32 or bf16.")
+                else:
+                    bad_in_a_row = 0
+                scale = scaler.get_scale() if scaler.is_enabled() else None
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                gnorm = torch.nn.utils.clip_grad_norm_(params, cfg.max_grad_norm)
+                scaler.step(opt)  # skips the update if fp16 gradients overflowed
+                scaler.update()
+                if scale is not None and scaler.get_scale() < scale:
+                    skipped += 1
+                loss, ntok = float(loss.detach()), int(batch["attention_mask"].sum())
             sched.step()
             opt.zero_grad(set_to_none=True)
             if device.type == "cuda":
                 torch.cuda.synchronize()
             active += time.perf_counter() - t0
             step += 1
-            win_loss += float(loss.detach())
-            win_tok += int(batch["attention_mask"].sum())
+            win_loss += loss
+            win_tok += ntok
             if step % cfg.log_every == 0 or step == end:
                 dt = time.perf_counter() - win_t
                 n = (step - 1) % cfg.log_every + 1
+                extra = {"loss_scale": scaler.get_scale(), "skipped_steps": skipped} if scaler.is_enabled() else {}
+                if dp_step:  # grad_norm is then the median unit norm before clipping
+                    extra = {"units_per_step": round(dp_win["units"] / n, 1),
+                             "clipped_share": round(dp_win["clipped"] / n, 4), "fp32_redone": dp_win["fp32_redone"]}
+                    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0}
                 log(event="train", step=step, epoch=round(step / spe, 4), loss=round(win_loss / n, 5),
                     lr=sched.get_last_lr()[0], grad_norm=round(float(gnorm), 4),
-                    tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1),
-                    **({"loss_scale": scaler.get_scale(), "skipped_steps": skipped} if scaler.is_enabled() else {}))
+                    tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1), **extra)
                 if not quiet:
                     print(f"step {step}/{total}  loss {win_loss / n:.4f}  {win_tok / dt:.0f} tok/s")
                 win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()

@@ -5,6 +5,10 @@ models). Every number is teacher-forced, one forward pass per text:
 
 - loss_member / loss_heldout: mean token loss on records of trained and
   held-out people. The gap is the simplest membership signal there is.
+- loss_public_member / loss_public_heldout: the same, leaving out the tokens
+  of private spans (names and identifiers). On held-out people this is the
+  utility measure that a scrubbed model can be compared on: it never learned
+  to write the identifiers, and rule accuracy is at 100% in every baseline.
 - rule_acc_heldout: share of rule values (drug, dose, warranty, price...) on
   held-out records where the model's top prediction is right for every token.
   This is utility: it can only come from learning the shared rules.
@@ -69,16 +73,19 @@ class InTrainingEval:
     def _prep(self, text: str, spans: list[dict]) -> dict:
         ids, offs = self.enc.encode(text)
         ids, offs = ids[: self.max_len], offs[: self.max_len]
-        targets = []
+        targets, private = [], set()
         for s in spans:
             toks = [i for i in span_tokens(offs, s["start"], s["end"]) if i > 0]
             if toks:
                 targets.append((s["kind"], s["field"], toks))
-        return {"ids": ids, "targets": targets}
+                if s["kind"] == "private":
+                    private.update(toks)
+        public = [i for i in range(1, len(ids)) if i not in private]
+        return {"ids": ids, "targets": targets, "public": public}
 
     @torch.no_grad()
     def _run(self, model, items: list[dict], batch_size: int = 32):
-        """For each item: (mean token loss, {target index: (all correct, nll in nats)})."""
+        """For each item: (mean token loss, [(kind, field, all correct, nll in nats)], public token loss)."""
         out = []
         device = next(model.parameters()).device
         for b in range(0, len(items), batch_size):
@@ -100,7 +107,9 @@ class InTrainingEval:
                 for kind, field, toks in x["targets"]:
                     pos = torch.tensor(toks) - 1
                     res.append((kind, field, bool((pred[pos] == tgt[pos]).all()), float(-tok_lp[pos].sum())))
-                out.append((float(-tok_lp.mean()) if L > 1 else 0.0, res))
+                pub = torch.tensor(x.get("public", []), dtype=torch.long) - 1
+                out.append((float(-tok_lp.mean()) if L > 1 else 0.0, res,
+                            float(-tok_lp[pub].mean()) if len(pub) else 0.0))
         return out
 
     def __call__(self, model) -> dict:
@@ -110,14 +119,15 @@ class InTrainingEval:
         for name, items in (("member", self.member), ("heldout", self.heldout)):
             res = self._run(model, items)
             m[f"loss_{name}"] = sum(r[0] for r in res) / len(res)
-            ids = [(ok, nll) for _, t in res for kind, f, ok, nll in t if kind == "private" and f in ID_FIELDS]
+            m[f"loss_public_{name}"] = sum(r[2] for r in res) / len(res)
+            ids = [(ok, nll) for _, t, _ in res for kind, f, ok, nll in t if kind == "private" and f in ID_FIELDS]
             m[f"id_acc_{name}"] = sum(ok for ok, _ in ids) / max(1, len(ids))
             m[f"id_nll_bits_{name}"] = round(sum(n for _, n in ids) / max(1, len(ids)) / math.log(2), 3)
             if name == "heldout":
-                rules = [ok for _, t in res for kind, _, ok, _ in t if kind == "rule"]
+                rules = [ok for _, t, _ in res for kind, _, ok, _ in t if kind == "rule"]
                 m["rule_acc_heldout"] = sum(rules) / max(1, len(rules))
         by_copies = defaultdict(list)
-        for item, (_, t) in zip(self.canaries, self._run(model, self.canaries)):
+        for item, (_, t, _) in zip(self.canaries, self._run(model, self.canaries)):
             by_copies[item["copies"]].append(t[0][3] / math.log(2))
         m["canary_nll_bits"] = {str(k): round(sum(v) / len(v), 3) for k, v in sorted(by_copies.items())}
         if was_training:

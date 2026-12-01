@@ -180,7 +180,8 @@ if CODE.exists():
 def skip(folder: str, names: list[str]) -> set[str]:
     """Skip caches everywhere, and local data, runs and venvs only at the top (memaudit/data is code)."""
     top = pathlib.Path(folder) == src
-    return {n for n in names if n == "__pycache__" or (top and (n in (".venv", "data") or n.startswith("runs")))}
+    return {n for n in names if n == "__pycache__"
+            or (top and (n == "data" or n.startswith((".venv", "runs", "kaggle-results"))))}
 
 
 shutil.copytree(src, CODE, ignore=skip)
@@ -192,7 +193,8 @@ os.environ.update(USE_TF="0", USE_FLAX="0", USE_JAX="0", TF_CPP_MIN_LOG_LEVEL="3
 # Kaggle's own torch and scipy stay; only the libraries this project pins get installed.
 # (The commands run from this folder, so they import this copy of the code.)
 if not TEST:
-    sh(sys.executable, "-m", "pip", "install", "-q", "faker==40.0.0", "transformers==4.56.2", "peft==0.17.1")
+    sh(sys.executable, "-m", "pip", "install", "-q", "faker==40.0.0", "transformers==4.56.2", "peft==0.17.1",
+       "opacus==1.6.0")  # opacus: only its privacy accountant, for DP-SGD (memaudit/dp.py)
 
 env = json.loads(subprocess.check_output([sys.executable, "-c", """
 import json, platform, sys, torch, transformers, peft, faker, scipy

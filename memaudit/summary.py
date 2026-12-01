@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-NAME = re.compile(r"^(?P<set>[a-z]+)-s(?P<seed>\d+)-(?P<model>[a-z0-9]+)-(?P<mode>full|lora|base)$")
+NAME = re.compile(r"^(?P<set>[a-z]+)-s(?P<seed>\d+)-(?P<model>[a-z0-9]+)-(?P<mode>full|lora|base)(?:-(?P<variant>[a-z0-9.-]+))?$")
 ATTACKS = ("loss", "zlib", "min-k 20%", "reference", "neighbour", "id-loss", "lira online", "lira offline")
 COPIES = ("1", "2", "4")
 
@@ -38,6 +38,9 @@ def flatten(report: dict) -> dict:
             row[f"small exposure c{c}"] = ex["small"][c]["exposure_exact"]["mean"]
     if "0" in ex.get("main", {}):
         row["canary bits c0"] = ex["main"]["0"]["secret_bits"]["mean"]
+    for k, v in report.get("utility", {}).items():
+        if v.get("n"):
+            row[k] = v["mean"]
     sw = report.get("name_swap", {}).get("main", {})
     for c in COPIES:
         if c in sw:
@@ -74,16 +77,16 @@ def collect(dirs: list[Path]) -> list[dict]:
         if not m:
             continue
         rows.append({"name": name, "set": m["set"], "seed": int(m["seed"]), "model": m["model"], "mode": m["mode"],
-                     "source": p.parent.name, **flatten(json.loads(p.read_text(encoding="utf-8")))})
+                     "variant": m["variant"] or "", "source": p.parent.name, **flatten(json.loads(p.read_text(encoding="utf-8")))})
     return rows
 
 
-def aggregate(rows: list[dict], by=("set", "model", "mode")) -> list[dict]:
+def aggregate(rows: list[dict], by=("set", "model", "mode", "variant")) -> list[dict]:
     """Mean, sample SD and count over seeds for every numeric column, per group."""
     groups: dict[tuple, list[dict]] = {}
     for r in rows:
         groups.setdefault(tuple(r[k] for k in by), []).append(r)
-    keys = sorted({k for r in rows for k in r if k not in ("name", "set", "seed", "model", "mode", "source")})
+    keys = sorted({k for r in rows for k in r if k not in ("name", "set", "seed", "model", "mode", "variant", "source")})
     out = []
     for g, rs in sorted(groups.items()):
         row = dict(zip(by, g), seeds=sorted(r["seed"] for r in rs))
@@ -97,7 +100,7 @@ def aggregate(rows: list[dict], by=("set", "model", "mode")) -> list[dict]:
 
 def write(rows: list[dict], agg: list[dict], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    cols = ["name", "set", "seed", "model", "mode", "source"]
+    cols = ["name", "set", "seed", "model", "mode", "variant", "source"]
     cols += sorted({k for r in rows for k in r} - set(cols))
     with open(out / "runs.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, cols)
