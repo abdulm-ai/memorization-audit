@@ -54,7 +54,15 @@ SET_SCALE = {"clinic": 1.0, "support": 1.1}  # support's training text is 9% lon
 #   dprec-e8, dprec-inf, dpper-e8 ...   DP-SGD per record or per person, at that epsilon (inf: no noise);
 #                optional -b<batch>, -lr<lr> and -fp32 for the spike
 DP_VARIANT = re.compile(r"^dp(rec|per)-(?:e(\d+(?:\.\d+)?)|(inf))(?:-b(\d+))?(?:-lr(\d[\d.]*e-\d+|[\d.]+))?(-fp32)?$")
-DP_TRAIN_SCALE = 3.0  # DP training time against a normal run: a guess until part 9 times it
+# DP training minutes on one T4, support, 3 epochs at batch 256, measured in part 9 (10 steps each) with the
+# per-unit loop (dp.DPStep). The runs now use the batched step (dp.GhostStep), which part 13 times first; until
+# then these are the upper bound. Keys: (model, mode, level).
+DP_LOOP_MINUTES = {
+    ("pythia160m", "full", "record"): 59.9, ("pythia160m", "lora", "record"): 70.8,
+    ("pythia410m", "full", "record"): 121.4, ("pythia410m", "lora", "record"): 142.2,
+    ("pythia160m", "full", "person"): 21.3, ("pythia410m", "full", "person"): 45.2,
+}
+DP_STEPS = {"record": 279, "person": 84}  # steps in 3 epochs at batch 256 on support (23,742 records, 7,140 people)
 # DP settings per mode, set from the sweep (part 13); None until then
 DP_SETTINGS: dict[str, dict] | None = None
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
@@ -119,10 +127,13 @@ class Job:
     def minutes(self) -> float:
         full, lora, score, records, shadow = MINUTES[self.model]
         train = full if self.mode == "full" else lora
+        steps = None
         if self.variant.startswith("dp"):
-            train *= DP_TRAIN_SCALE * (1 if self.mode == "full" else 1.5)  # LoRA saves less: the backward is the same
+            level = {"rec": "record", "per": "person"}[DP_VARIANT.match(self.variant).group(1)]
+            train = DP_LOOP_MINUTES[(self.model, self.mode, level)] / SET_SCALE["support"]
+            steps = DP_STEPS[level]
         if self.kind == "probe":
-            m = 2 + (train * self.max_steps / 280 if self.max_steps else train)  # 280: steps of a batch-256 DP run
+            m = 2 + (train * self.max_steps / (steps or 280) if self.max_steps else train)
         elif self.kind == "target":
             m = train + (score * 0.55 if self.score_parts == SKIP_EXPOSURE else score)
         elif self.kind == "base":
@@ -197,11 +208,14 @@ def _dp_timing_jobs() -> list[Job]:
 
 
 def _dp_sweep_jobs() -> list[Job]:
-    """Part 13: batch and learning rate for DP at epsilon 8 on Pythia-160M, support seed 0, judged on held-out
-    loss alone (train only, nothing scored)."""
-    return [Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-e8-b{b}-lr{lr}")
-            for mode, lrs in (("full", ("1e-4", "3e-4", "1e-3")), ("lora", ("1e-3", "3e-3", "1e-2")))
-            for b in (256, 1024) for lr in lrs]
+    """Part 13. First the batched DP step's timing on the T4: 20 steps of each kind part 9 timed with the loop
+    (the notebook runs probes first). Then batch and learning rate for DP at epsilon 8 on Pythia-160M, support
+    seed 0, judged on held-out loss alone (train only, nothing scored)."""
+    timing = [Job("probe", "support", 0, m, mode, variant=v, max_steps=20)
+              for m in M5_MODELS for mode, v in (("full", "dprec-e8"), ("lora", "dprec-e8"), ("full", "dpper-e8"))]
+    return timing + [Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-e8-b{b}-lr{lr}")
+                     for mode, lrs in (("full", ("1e-4", "3e-4", "1e-3")), ("lora", ("1e-3", "3e-3", "1e-2")))
+                     for b in (256, 1024) for lr in lrs]
 
 
 def _mitigation_jobs(seed: int) -> list[Job]:

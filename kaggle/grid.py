@@ -3,7 +3,8 @@
 #
 # Milestones 4 and 5 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
 # (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
-# are the mitigations that don't need DP, and 13 sweeps DP's settings. This notebook runs the part set below:
+# are the mitigations that don't need DP, and 13 times the batched DP step, then sweeps DP's settings.
+# This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build, and
 #    builds any mitigated copy of it (the repetition cap, or Presidio's detections applied), checked the same way;
@@ -44,7 +45,9 @@ if TEST:
         grid.PARTS[PART] = grid.PARTS[PART][:3] + grid.PARTS[PART][-1:]
     if os.environ.get("NOTEBOOK_ONLY"):  # a slow CPU: just these jobs (comma-separated name endings)
         grid.PARTS[PART] = [j for j in grid.PARTS[PART] if j.name.endswith(tuple(os.environ["NOTEBOOK_ONLY"].split(",")))]
-jobs = sorted(grid.PARTS[PART], key=lambda j: -j.minutes)  # longest first, so the two GPUs finish together
+# timing probes first (their numbers matter even if the session stops early), then longest first, so the two
+# GPUs finish together
+jobs = sorted(grid.PARTS[PART], key=lambda j: (not j.max_steps, -j.minutes))
 sets = sorted({(j.set, j.seed) for j in jobs})
 DATASETS = {k: dataset(*k) for k in sets}
 # train.jsonl of each mitigated copy, built locally (results/mitigations/variants.json)

@@ -150,3 +150,97 @@ def test_dp_lora_and_bf16(data, tmp_path):
     r = run(cfg_for(data, "dl", mode="lora", lora_r=4, lora_alpha=8, dp="person", dp_epsilon=8.0, dp_batch=8,
                     precision="bf16", epochs=1), tmp_path)
     assert (r / "done.json").exists()
+
+
+def _both_steps(model, clip, micro_tokens=2048):
+    params = [p for p in model.parameters() if p.requires_grad]
+    loop = dp.DPStep(params, clip=clip, sigma=0.0, expected_batch=1.0, amp_dtype=None, seed=0)
+    ghost = dp.GhostStep(model, params, clip=clip, sigma=0.0, expected_batch=1.0, amp_dtype=None, seed=0,
+                         micro_tokens=micro_tokens)
+    return params, loop, ghost
+
+
+def _lora(model):
+    from memaudit.train import prepare_model
+
+    return prepare_model(model, TrainConfig(name="l", data="d", model="tiny", mode="lora", lora_r=4, lora_alpha=8))
+
+
+@pytest.mark.parametrize("mode", ["full", "lora"])
+@pytest.mark.parametrize("level", ["record", "person"])
+@pytest.mark.parametrize("clip", [0.05, 1e6])  # every unit clipped; none clipped
+def test_ghost_clipping_matches_the_per_unit_loop(data, mode, level, clip):
+    model, examples, meta = _model_and_rows(data)
+    if mode == "lora":
+        model = _lora(model)
+    units = dp.units_of(meta["keys"], level)
+    batch = list(range(0, len(units), max(1, len(units) // 24)))[:24]
+    params, loop, ghost = _both_steps(model, clip, micro_tokens=600)  # several micro-batches
+    assert len(ghost.micro_batches(examples, units, batch)[0]) > 1
+    a = loop(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    want = [p.grad.clone() for p in params]
+    b = ghost(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    for p, w in zip(params, want):
+        assert torch.allclose(p.grad, w, rtol=1e-4, atol=1e-6)
+    assert b["median_norm"] == pytest.approx(a["median_norm"], rel=1e-4)
+    assert (b["clipped"], b["units"], b["tokens"]) == (a["clipped"], a["units"], a["tokens"])
+    assert b["loss"] == pytest.approx(a["loss"], rel=1e-5)
+
+
+def test_ghost_norms_are_exact_per_unit(data):
+    # the norms themselves, unit by unit, against each unit's own backward pass
+    model, examples, meta = _model_and_rows(data)
+    units = dp.units_of(meta["keys"], "person")
+    batch = [u for u in range(len(units)) if len(units[u]) >= 2][:6] + [0, 1]
+    params, _, ghost = _both_steps(model, 1e6)
+    rows, owner = [], []
+    for k, u in enumerate(batch):
+        rows += [examples[i] for i in units[u]]
+        owner += [k] * len(units[u])
+    norms, _, _ = ghost._micro(model, rows, owner, len(batch), CharEncoder.pad_id, torch.device("cpu"), None, 1.0)
+    for p in params:
+        p.grad = None
+    for k, u in enumerate(batch):
+        assert float(norms[k]) == pytest.approx(_norm(_raw_grad(model, [examples[i] for i in units[u]])), rel=1e-4)
+
+
+def test_ghost_clipping_refuses_what_it_cant_measure():
+    class Odd(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.conv = torch.nn.Conv1d(2, 2, 1)
+
+    m = Odd()
+    with pytest.raises(ValueError, match="Conv1d"):
+        dp.GhostStep(m, list(m.parameters()), 1.0, 0.0, 1.0, None, 0)
+    lin = torch.nn.Linear(2, 2)
+    with pytest.raises(ValueError, match="exactly one"):
+        dp.GhostStep(lin, list(lin.parameters()) + [torch.nn.Parameter(torch.ones(1))], 1.0, 0.0, 1.0, None, 0)
+
+
+def test_micro_batches_cover_the_batch_once_within_the_token_budget(data):
+    model, examples, meta = _model_and_rows(data)
+    units = dp.units_of(meta["keys"], "person")
+    batch = list(range(0, len(units), 2))
+    _, _, ghost = _both_steps(model, 1.0, micro_tokens=900)
+    groups, alone = ghost.micro_batches(examples, units, batch)
+    assert alone
+    assert sorted([u for g in groups for u in g] + alone) == sorted(batch)
+    for g in groups:
+        assert sum(len(units[u]) for u in g) * max(len(examples[i]) for u in g for i in units[u]) <= 900
+    for u in alone:  # too big for any group: these take the per-unit loop
+        assert len(units[u]) * max(len(examples[i]) for i in units[u]) > 900
+    assert (groups, alone) == ghost.micro_batches(examples, units, batch)  # deterministic: resume stays exact
+
+
+def test_units_too_big_for_a_micro_batch_still_match_the_loop(data):
+    model, examples, meta = _model_and_rows(data)
+    units = dp.units_of(meta["keys"], "person")
+    batch = list(range(0, len(units), 3))
+    params, loop, ghost = _both_steps(model, 0.05, micro_tokens=900)
+    assert ghost.micro_batches(examples, units, batch)[1]
+    a = loop(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    want = [p.grad.clone() for p in params]
+    b = ghost(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    assert all(torch.allclose(p.grad, w, rtol=1e-4, atol=1e-6) for p, w in zip(params, want))
+    assert (b["clipped"], b["tokens"]) == (a["clipped"], a["tokens"])

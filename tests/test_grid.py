@@ -53,10 +53,10 @@ def test_the_grid_matches_the_pilot_settings():
 
 def test_every_part_fits_a_session_with_room_to_spare():
     # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
-    # parts 9 and 13 are DP, which is still a guess, so they get 2x
+    # part 9 timed DP with a guess, so it got 2x; part 13's DP times are part 9's, an upper bound
     assert sorted(grid.PARTS) == list(range(1, 14))
     for p in grid.PARTS:
-        assert grid.part_minutes(p) * (2 if p in (9, 13) else 1.25) < 11 * 60, p
+        assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
     # part 9 only times DP: it has to fit in what's left of a week's quota
     assert grid.part_minutes(9) * 2 < 90 and all(j.max_steps for j in grid.PARTS[9])
 
@@ -110,3 +110,14 @@ def test_training_stops_when_every_loss_overflows(tmp_path):
                       eval_every=10_000, eval_records=2, ckpt_every=0, log_every=1000)
     with pytest.raises(RuntimeError, match="non-finite loss"):
         train(cfg, tmp_path / "runs", encoder=ENC, model_factory=lambda c: Overflowing(), quiet=True)
+
+
+def test_part_13_times_the_batched_step_first_under_new_names():
+    probes = [j for j in grid.PARTS[13] if j.max_steps]
+    assert len(probes) == 6 and {j.model for j in probes} == set(grid.M5_MODELS)
+    # different names from part 9's, so attaching part 9's output never skips them
+    assert not {j.name for j in probes} & {j.name for j in grid.PARTS[9]}
+    sweep = [j for j in grid.PARTS[13] if not j.max_steps]
+    assert len(sweep) == 12 and all(j.model == "pythia160m" and "-e8-b" in j.variant for j in sweep)
+    person = grid.Job("probe", "support", 0, "pythia410m", "full", variant="dpper-e8", max_steps=20)
+    assert person.minutes == pytest.approx((2 + 45.2 / 1.1 * 20 / 84) * 1.1)

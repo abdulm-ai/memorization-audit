@@ -36,7 +36,7 @@ from .encode import Encoder, HFEncoder
 from .evals import InTrainingEval
 
 # fields that change how long or where a run goes, not what it computes
-NOT_HASHED = {"max_steps", "ckpt_every", "threads", "log_every", "device"}
+NOT_HASHED = {"max_steps", "ckpt_every", "threads", "log_every", "device", "dp_micro_tokens"}
 # fields added later: hashed only when set, so older runs keep their hashes
 HASHED_IF_SET = {"shadow_index": None, "shadow_count": 0,
                  "dp": None, "dp_epsilon": None, "dp_delta": None, "dp_clip": 1.0, "dp_batch": 256}
@@ -77,6 +77,8 @@ class TrainConfig:
     dp_delta: float | None = None
     dp_clip: float = 1.0
     dp_batch: int = 256
+    # tokens per micro-batch of the batched DP step (memory only: the result is the same up to summation order)
+    dp_micro_tokens: int = 2048
     eval_every: int = 500
     eval_records: int = 300
     ckpt_every: int = 200  # 0: never checkpoint (a run that stops starts over)
@@ -303,7 +305,8 @@ def train(
         sigma = dp.noise_multiplier(cfg.dp_epsilon, delta, q, total)
         dp_info = {"dp_level": cfg.dp, "dp_units": len(units), "dp_sample_rate": q, "dp_delta": delta,
                    "dp_noise_multiplier": sigma, "dp_epsilon_spent": dp.spent_epsilon(sigma, delta, q, total)}
-        dp_step = dp.DPStep(params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed)
+        dp_step = dp.GhostStep(model, params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed,
+                               micro_tokens=cfg.dp_micro_tokens)
     else:
         spe = math.ceil(len(examples) / cfg.batch_size)
         total = cfg.epochs * spe
