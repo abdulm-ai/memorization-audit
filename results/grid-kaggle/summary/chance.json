@@ -1,0 +1,578 @@
+[
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.5100608095238095,
+  "z": 1.63995343531387
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.5076375238095238,
+  "z": 1.226429443937043
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.5154160238095238,
+  "z": 2.5356159757261176
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.5103824761904762,
+  "z": 1.677026736150553
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.5092393333333334,
+  "z": 1.483717770898079
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.5154348571428572,
+  "z": 2.47156508342207
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.5052204285714286,
+  "z": 0.8309004896030049
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.5087892857142857,
+  "z": 1.3858860507546618
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.5070686666666666,
+  "z": 1.1683872653413563
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.5038539047619047,
+  "z": 0.6104017193420563
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.5060931428571429,
+  "z": 0.9903588066827274
+ },
+ {
+  "set": "clinic",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.5040953809523809,
+  "z": 0.6385445510489665
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.496465880952381,
+  "z": -0.5812442345192135
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.503150380952381,
+  "z": 0.5264878243299851
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.5095821428571429,
+  "z": 1.5078953548510616
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.499168,
+  "z": -0.13524810728105321
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.5065761904761905,
+  "z": 1.0443875109965648
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.5166193809523809,
+  "z": 2.6829217252871516
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.5035772857142857,
+  "z": 0.5823271876460867
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.5073300476190477,
+  "z": 1.1680083985331287
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.5099572857142857,
+  "z": 1.548842771204251
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.5031883809523809,
+  "z": 0.5080588492059259
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.5063885714285714,
+  "z": 1.0586429647153008
+ },
+ {
+  "set": "support",
+  "seed": 0,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.507006619047619,
+  "z": 1.09222799664123
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.5061294285714286,
+  "z": 0.9952390617298367
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.506953619047619,
+  "z": 1.1882765973225695
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.49909602380952384,
+  "z": -0.1477872839434477
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.5014307619047619,
+  "z": 0.22320484560521997
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.5020707142857143,
+  "z": 0.32755225731751997
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.49703361904761906,
+  "z": -0.4797999239507424
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.5065242857142858,
+  "z": 1.0794284937349705
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.5067475238095238,
+  "z": 1.140638090041238
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.5052404761904762,
+  "z": 0.842318069496083
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.5030785238095238,
+  "z": 0.4935684539619225
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.5007128095238095,
+  "z": 0.11597757491387561
+ },
+ {
+  "set": "clinic",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.5019948095238095,
+  "z": 0.3258179030311396
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.5019343095238096,
+  "z": 0.30241580074925595
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.5173409523809523,
+  "z": 2.7639957437584592
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.4931517857142857,
+  "z": -1.0270292587290242
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.5016798095238095,
+  "z": 0.25101105287355235
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.515068619047619,
+  "z": 2.3991748276797056
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.4947897142857143,
+  "z": -0.8450921965350829
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.4984429523809524,
+  "z": -0.25082696564592155
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.5136540476190476,
+  "z": 2.1308674445935964
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.4972364285714286,
+  "z": -0.42945709866633847
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.497253,
+  "z": -0.4358976439811003
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.5110018095238095,
+  "z": 1.7411525817744375
+ },
+ {
+  "set": "clinic",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.4876915238095238,
+  "z": -1.9034926620895998
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.4983880476190476,
+  "z": -0.2735808959204567
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.49445814285714285,
+  "z": -0.8834076298881817
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.5018852619047619,
+  "z": 0.29185560210426104
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.49484409523809525,
+  "z": -0.8621004974300243
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.4916048095238095,
+  "z": -1.381358383958071
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.49540557142857145,
+  "z": -0.7608421915745837
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.49538138095238093,
+  "z": -0.7799724756423211
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.4902325714285714,
+  "z": -1.5730680129047399
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.4979322857142857,
+  "z": -0.3374365816767336
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.4934695238095238,
+  "z": -1.119402156830551
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.4898538095238095,
+  "z": -1.6646189959245214
+ },
+ {
+  "set": "support",
+  "seed": 1,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.4896637619047619,
+  "z": -1.7324471554001908
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "loss",
+  "auroc": 0.5019178571428572,
+  "z": 0.32053770129347997
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "zlib",
+  "auroc": 0.49128385714285716,
+  "z": -1.3668200716067525
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia160m",
+  "attack": "min-k 20%",
+  "auroc": 0.5018850714285714,
+  "z": 0.2963282967679199
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "loss",
+  "auroc": 0.4980446666666667,
+  "z": -0.3387186320032289
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "zlib",
+  "auroc": 0.4883462380952381,
+  "z": -1.8074064486531767
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "pythia410m",
+  "attack": "min-k 20%",
+  "auroc": 0.498852,
+  "z": -0.17919688235057096
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "loss",
+  "auroc": 0.4999363333333333,
+  "z": -0.010808531704349112
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "zlib",
+  "auroc": 0.4910384761904762,
+  "z": -1.4316080523419736
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm135m",
+  "attack": "min-k 20%",
+  "auroc": 0.5023526190476191,
+  "z": 0.3741485224022006
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "loss",
+  "auroc": 0.5004451904761905,
+  "z": 0.0752683449374756
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "zlib",
+  "auroc": 0.49276604761904763,
+  "z": -1.1825070464039948
+ },
+ {
+  "set": "support",
+  "seed": 2,
+  "model": "smollm360m",
+  "attack": "min-k 20%",
+  "auroc": 0.5005302857142857,
+  "z": 0.09033129505798318
+ }
+]
