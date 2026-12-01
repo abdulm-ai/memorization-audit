@@ -54,8 +54,8 @@ SET_SCALE = {"clinic": 1.0, "support": 1.1}  # support's training text is 9% lon
 #   dprec-e8, dprec-inf, dpper-e8 ...   DP-SGD per record or per person, at that epsilon (inf: no noise);
 #                optional -b<batch>, -lr<lr> and -fp32 for the spike
 DP_VARIANT = re.compile(r"^dp(rec|per)-(?:e(\d+(?:\.\d+)?)|(inf))(?:-b(\d+))?(?:-lr(\d[\d.]*e-\d+|[\d.]+))?(-fp32)?$")
-DP_TRAIN_SCALE = 3.0  # DP training time against a normal run: a guess until the spike (part 9) measures it
-# DP settings per mode, set from the spike's sweep (part 9); None until then
+DP_TRAIN_SCALE = 3.0  # DP training time against a normal run: a guess until part 9 times it
+# DP settings per mode, set from the sweep (part 13); None until then
 DP_SETTINGS: dict[str, dict] | None = None
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
 
@@ -184,20 +184,24 @@ PARTS: dict[int, list[Job]] = {
 M5_MODELS = ("pythia160m", "pythia410m")
 
 
-def _spike_jobs() -> list[Job]:
-    """Part 9: time DP-SGD (a few steps of every kind), then sweep batch and learning rate at epsilon 8 on
-    Pythia-160M, support seed 0, judged on held-out loss alone (train only, nothing scored)."""
+def _dp_timing_jobs() -> list[Job]:
+    """Part 9: time DP-SGD, 10 steps of every kind (train only, nothing scored). Short on purpose: about half
+    an hour, so it fits the end of a week's quota."""
     jobs = []
     for m in M5_MODELS:
         for mode in MODES:
             jobs.append(Job("probe", "support", 0, m, mode, variant="dprec-e8", max_steps=10))
         jobs.append(Job("probe", "support", 0, m, "full", variant="dpper-e8", max_steps=10))
     jobs.append(Job("probe", "support", 0, "pythia160m", "full", variant="dprec-e8-fp32", max_steps=10))
-    for mode, lrs in (("full", ("1e-4", "3e-4", "1e-3")), ("lora", ("1e-3", "3e-3", "1e-2"))):
-        for b in (256, 1024):
-            for lr in lrs:
-                jobs.append(Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-e8-b{b}-lr{lr}"))
     return jobs
+
+
+def _dp_sweep_jobs() -> list[Job]:
+    """Part 13: batch and learning rate for DP at epsilon 8 on Pythia-160M, support seed 0, judged on held-out
+    loss alone (train only, nothing scored)."""
+    return [Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-e8-b{b}-lr{lr}")
+            for mode, lrs in (("full", ("1e-4", "3e-4", "1e-3")), ("lora", ("1e-3", "3e-3", "1e-2")))
+            for b in (256, 1024) for lr in lrs]
 
 
 def _mitigation_jobs(seed: int) -> list[Job]:
@@ -208,9 +212,10 @@ def _mitigation_jobs(seed: int) -> list[Job]:
     return jobs
 
 
-PARTS[9] = _spike_jobs()
+PARTS[9] = _dp_timing_jobs()
 for _seed in SEEDS:
     PARTS[10 + _seed] = _mitigation_jobs(_seed)
+PARTS[13] = _dp_sweep_jobs()
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

@@ -2,8 +2,8 @@
 # # memorization-audit: the grid
 #
 # Milestones 4 and 5 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
-# (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD and sweeps its settings, 10 to 12
-# are the mitigations that don't need DP. This notebook runs the part set below:
+# (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
+# are the mitigations that don't need DP, and 13 sweeps DP's settings. This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build, and
 #    builds any mitigated copy of it (the repetition cap, or Presidio's detections applied), checked the same way;
@@ -18,7 +18,7 @@
 # Needs: GPU T4 x2, internet on, and the code dataset as an input.
 
 # %% Settings
-PART = 1  # which part of the grid to run, 1 to 12: change this number for each run
+PART = 1  # which part of the grid to run, 1 to 13: change this number for each run
 REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
 
 # %% include: setup.py

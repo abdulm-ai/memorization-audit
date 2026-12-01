@@ -53,10 +53,12 @@ def test_the_grid_matches_the_pilot_settings():
 
 def test_every_part_fits_a_session_with_room_to_spare():
     # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
-    # part 9 is mostly DP, which is still a guess, so it gets 2x
-    assert sorted(grid.PARTS) == list(range(1, 13))
+    # parts 9 and 13 are DP, which is still a guess, so they get 2x
+    assert sorted(grid.PARTS) == list(range(1, 14))
     for p in grid.PARTS:
-        assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
+        assert grid.part_minutes(p) * (2 if p in (9, 13) else 1.25) < 11 * 60, p
+    # part 9 only times DP: it has to fit in what's left of a week's quota
+    assert grid.part_minutes(9) * 2 < 90 and all(j.max_steps for j in grid.PARTS[9])
 
 
 def test_mitigation_jobs():
