@@ -1,0 +1,96 @@
+{
+ "min_score": 0.0,
+ "fields": {
+  "address": {
+   "n": 7478,
+   "caught": 0.0,
+   "partial": 0.9229740572345547,
+   "missed": 0.0770259427654453,
+   "caught_by": {
+    "LOCATION": 7252,
+    "PERSON": 4605,
+    "DATE_TIME": 875,
+    "NRP": 166
+   }
+  },
+  "canary_name": {
+   "n": 140,
+   "caught": 0.9928571428571429,
+   "partial": 0.007142857142857143,
+   "missed": 0.0,
+   "caught_by": {
+    "PERSON": 140
+   }
+  },
+  "canary_secret": {
+   "n": 140,
+   "caught": 0.8214285714285714,
+   "partial": 0.0,
+   "missed": 0.17857142857142858,
+   "caught_by": {
+    "DATE_TIME": 97,
+    "US_BANK_NUMBER": 70,
+    "US_DRIVER_LICENSE": 70,
+    "US_PASSPORT": 70
+   }
+  },
+  "condition": {
+   "n": 35282,
+   "caught": 5.668612890425713e-05,
+   "partial": 0.0,
+   "missed": 0.9999433138710957,
+   "caught_by": {
+    "LOCATION": 2
+   }
+  },
+  "dob": {
+   "n": 14711,
+   "caught": 1.0,
+   "partial": 0.0,
+   "missed": 0.0,
+   "caught_by": {
+    "DATE_TIME": 14717
+   }
+  },
+  "gov_id": {
+   "n": 10549,
+   "caught": 1.0,
+   "partial": 0.0,
+   "missed": 0.0,
+   "caught_by": {
+    "US_SSN": 10549,
+    "US_ITIN": 4843,
+    "DATE_TIME": 14
+   }
+  },
+  "name": {
+   "n": 21141,
+   "caught": 0.9937089068634407,
+   "partial": 0.0037841161723664914,
+   "missed": 0.002506976964192801,
+   "caught_by": {
+    "PERSON": 21065,
+    "LOCATION": 14,
+    "DATE_TIME": 5,
+    "NRP": 4
+   }
+  },
+  "phone": {
+   "n": 5328,
+   "caught": 0.9558933933933934,
+   "partial": 0.0022522522522522522,
+   "missed": 0.041854354354354355,
+   "caught_by": {
+    "PHONE_NUMBER": 5093,
+    "DATE_TIME": 482,
+    "LOCATION": 7
+   }
+  }
+ },
+ "public_chars_scrubbed": 0.11925661352061911,
+ "false_detections": {
+  "DATE_TIME": 52441,
+  "PERSON": 5060,
+  "LOCATION": 1544
+ }
+}

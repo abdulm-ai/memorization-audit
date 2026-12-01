@@ -1,0 +1,94 @@
+{
+ "min_score": 0.0,
+ "fields": {
+  "account": {
+   "n": 12637,
+   "caught": 0.060219988921421226,
+   "partial": 0.09147740761256627,
+   "missed": 0.8483026034660125,
+   "caught_by": {
+    "PHONE_NUMBER": 1030,
+    "DATE_TIME": 828,
+    "LOCATION": 130,
+    "NRP": 31
+   }
+  },
+  "address": {
+   "n": 6685,
+   "caught": 0.0,
+   "partial": 0.9080029917726253,
+   "missed": 0.09199700822737472,
+   "caught_by": {
+    "LOCATION": 6230,
+    "PERSON": 3783,
+    "DATE_TIME": 585,
+    "NRP": 147
+   }
+  },
+  "canary_name": {
+   "n": 140,
+   "caught": 0.9785714285714285,
+   "partial": 0.0,
+   "missed": 0.02142857142857143,
+   "caught_by": {
+    "PERSON": 137
+   }
+  },
+  "canary_secret": {
+   "n": 140,
+   "caught": 0.7571428571428571,
+   "partial": 0.0,
+   "missed": 0.24285714285714285,
+   "caught_by": {
+    "DATE_TIME": 81,
+    "US_BANK_NUMBER": 70,
+    "US_DRIVER_LICENSE": 70,
+    "US_PASSPORT": 70
+   }
+  },
+  "email": {
+   "n": 16652,
+   "caught": 1.0,
+   "partial": 0.0,
+   "missed": 0.0,
+   "caught_by": {
+    "URL": 27834,
+    "EMAIL_ADDRESS": 16652,
+    "PERSON": 716,
+    "US_DRIVER_LICENSE": 45
+   }
+  },
+  "name": {
+   "n": 20928,
+   "caught": 0.9854262232415902,
+   "partial": 0.005208333333333333,
+   "missed": 0.009365443425076453,
+   "caught_by": {
+    "PERSON": 20667,
+    "LOCATION": 54,
+    "NRP": 12,
+    "DATE_TIME": 7
+   }
+  },
+  "phone": {
+   "n": 8477,
+   "caught": 0.9555267193582635,
+   "partial": 0.0,
+   "missed": 0.044473280641736467,
+   "caught_by": {
+    "PHONE_NUMBER": 8100,
+    "DATE_TIME": 10,
+    "LOCATION": 8
+   }
+  }
+ },
+ "public_chars_scrubbed": 0.13113323202670604,
+ "false_detections": {
+  "DATE_TIME": 43043,
+  "US_DRIVER_LICENSE": 20928,
+  "PERSON": 3178,
+  "PHONE_NUMBER": 1606,
+  "LOCATION": 765,
+  "NRP": 232
+ }
+}

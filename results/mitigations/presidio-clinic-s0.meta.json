@@ -1,0 +1,10 @@
+{
+  "presidio_analyzer": null,
+  "spacy": "3.8.18",
+  "nlp": [
+    "en"
+  ],
+  "rows": 23410,
+  "unique_texts": 21010,
+  "seconds": 2001.6
+}
