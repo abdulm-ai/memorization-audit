@@ -185,7 +185,7 @@ class DPStep:
             p.grad = a / self.expected
         n = max(1, len(batch))
         return {"units": len(batch), "loss": r["loss_sum"] / n, "tokens": r["tokens"], "clipped": r["clipped"] / n,
-                "fp32_redone": r["fp32_redone"],
+                "fp32_redone": r["fp32_redone"], "oom_splits": r.get("oom_splits", 0),
                 "median_norm": float(np.median(r["norms"])) if r["norms"] else 0.0}
 
 
@@ -214,59 +214,68 @@ def _flat(x: torch.Tensor) -> torch.Tensor:
     return x.reshape(x.shape[0], -1, x.shape[-1])
 
 
+CHUNK_BYTES = 256 * 2**20  # the most a token-pair sum holds in fp32 at once (memory, not maths)
+
+
 def _unit_sq_norms(module, a: torch.Tensor, g: torch.Tensor, segs: list[list[int]]) -> torch.Tensor:
     """Squared norm of each unit's gradient for one layer's trainable parameters. a: the layer's input, g: the
-    loss gradient at its output, one row per sequence; segs[u]: unit u's rows."""
+    loss gradient at its output, one row per sequence; segs[u]: unit u's rows, in order (units of one row each:
+    segs[u] == [u])."""
     n = len(segs)
     out = torch.zeros(n, device=g.device, dtype=torch.float32)
     single = all(len(s) == 1 for s in segs)
-    first = [s[0] for s in segs]
-    g = _flat(g.float())
+    g = _flat(g)
 
     def summed(x):  # (rows, d) -> (units, d): each unit's rows added
-        return x[first] if single else torch.stack([x[s].sum(0) for s in segs])
+        return x if single else torch.stack([x[s].sum(0) for s in segs])
 
-    def pairs(x, y, same=None):  # sum over token pairs of (x_t . x_s)(y_t . y_s), per unit; `same` for embeddings
-        if single:
-            x, y = x[first], y[first]
-            return (torch.bmm(x, x.transpose(1, 2)) * torch.bmm(y, y.transpose(1, 2))).sum((1, 2))
-        res = torch.zeros(n, device=y.device)
+    def pairs(x, y, ids=None):  # per unit, the sum over token pairs of (x_t . x_s)(y_t . y_s); ids: embeddings,
+        res = torch.zeros(n, device=y.device)  # where x_t . x_s is 1 if the ids match and 0 otherwise
+        if single:  # in row chunks, cast to fp32 a chunk at a time: the output layer's gradient is big
+            step = max(1, CHUNK_BYTES // (4 * y.shape[1] * (y.shape[2] + (x.shape[2] if x is not None else 1))))
+            for i in range(0, y.shape[0], step):
+                yc = y[i:i + step].float()
+                gy = torch.bmm(yc, yc.transpose(1, 2))
+                if ids is not None:
+                    gx = (ids[i:i + step, :, None] == ids[i:i + step, None, :]).float()
+                else:
+                    xc = x[i:i + step].float()
+                    gx = torch.bmm(xc, xc.transpose(1, 2))
+                res[i:i + step] = (gx * gy).sum((1, 2))
+            return res
         for u, s in enumerate(segs):
-            xu, yu = x[s].reshape(-1, x.shape[-1]), y[s].reshape(-1, y.shape[-1])
-            res[u] = ((xu @ xu.T) * (yu @ yu.T)).sum()
+            yu = y[s].reshape(-1, y.shape[-1]).float()
+            if ids is not None:
+                iu = ids[s].reshape(-1)
+                gx = (iu[:, None] == iu[None, :]).float()
+            else:
+                xu = x[s].reshape(-1, x.shape[-1]).float()
+                gx = xu @ xu.T
+            res[u] = (gx * (yu @ yu.T)).sum()
         return res
 
     if isinstance(module, torch.nn.LayerNorm):
         x = _flat(a.float())
+        gf = g.float()
         xhat = (x - x.mean(-1, keepdim=True)) / torch.sqrt(x.var(-1, unbiased=False, keepdim=True) + module.eps)
         if module.weight is not None and module.weight.requires_grad:
-            out += summed((g * xhat).sum(1)).pow(2).sum(1)
+            out += summed((gf * xhat).sum(1)).pow(2).sum(1)
         if module.bias is not None and module.bias.requires_grad:
-            out += summed(g.sum(1)).pow(2).sum(1)
+            out += summed(gf.sum(1)).pow(2).sum(1)
         return out
     if isinstance(module, torch.nn.Embedding):
-        # one-hot rows: x_t . x_s is 1 when the ids match, 0 otherwise
-        onehot_dot = a.reshape(a.shape[0], -1, 1).float()
-        if single:
-            ids = onehot_dot[first, :, 0]
-            y = g[first]
-            return (torch.bmm(y, y.transpose(1, 2)) * (ids[:, :, None] == ids[:, None, :])).sum((1, 2))
-        res = torch.zeros(n, device=g.device)
-        for u, s in enumerate(segs):
-            ids, y = onehot_dot[s].reshape(-1), g[s].reshape(-1, g.shape[-1])
-            res[u] = ((y @ y.T) * (ids[:, None] == ids[None, :])).sum()
-        return res
-    a = _flat(a.float())
+        return pairs(None, g, ids=a.reshape(a.shape[0], -1))
+    a = _flat(a)
     w = module.weight
     if w.requires_grad:
         tokens = a.shape[1] * max(map(len, segs))
         if tokens * tokens < w.shape[0] * w.shape[1]:
             out += pairs(a, g)
         else:  # a small layer: form each row's gradient, add up a unit's rows, take the norm
-            grads = torch.einsum("rto,rti->roi", g, a).reshape(a.shape[0], -1)
+            grads = torch.einsum("rto,rti->roi", g.float(), a.float()).reshape(a.shape[0], -1)
             out += summed(grads).pow(2).sum(1)
     if module.bias is not None and module.bias.requires_grad:
-        out += summed(g.sum(1)).pow(2).sum(1)
+        out += summed(g.float().sum(1)).pow(2).sum(1)
     return out
 
 
@@ -355,25 +364,46 @@ class GhostStep(DPStep):
         loss = torch.zeros(n_units, device=device).index_add_(0, owner_t, per_row.detach())
         return norms, loss, int(mask.sum())
 
+    def _group(self, model, examples, units, group, pad_id, device):
+        rows, owner = [], []
+        for k, u in enumerate(group):
+            rows += [examples[i] for i in units[u]]
+            owner += [k] * len(units[u])
+        redone = 0
+        for dtype, scale in self._precisions():
+            r = self._micro(model, rows, owner, len(group), pad_id, device, dtype, scale)
+            if r is not None:
+                return r, scale, redone
+            redone += len(group)
+        raise RuntimeError("DP: a micro-batch's gradients overflow even in fp32")
+
     def _accumulate(self, model, examples, units, batch, pad_id) -> dict:
+        """Out of GPU memory: the micro-batch is split in two and the budget halved for the rest of the run, down
+        to one unit, which then takes the loop. A sum in a different order, so the same maths."""
         device = self.params[0].device
         groups, alone = self.micro_batches(examples, units, batch)
-        big = super()._accumulate(model, examples, units, alone, pad_id)
-        loss_sum, tokens, clipped, refp32, norms = (big[k] for k in ("loss_sum", "tokens", "clipped", "fp32_redone",
-                                                                    "norms"))
-        for group in groups:
-            rows, owner = [], []
-            for k, u in enumerate(group):
-                rows += [examples[i] for i in units[u]]
-                owner += [k] * len(units[u])
-            for dtype, scale in self._precisions():
-                r = self._micro(model, rows, owner, len(group), pad_id, device, dtype, scale)
-                if r is not None:
-                    break
-                refp32 += len(group)
-            if r is None:
-                raise RuntimeError("DP: a micro-batch's gradients overflow even in fp32")
+        loss_sum, tokens, clipped, refp32, norms, ooms = 0.0, 0, 0, 0, [], 0
+        while groups:
+            group = groups.pop(0)
+            oom = False
+            try:
+                r, scale, redone = self._group(model, examples, units, group, pad_id, device)
+            except torch.cuda.OutOfMemoryError:
+                oom = True
+            if oom:  # outside the except block, so the failed pass's tensors are freed
+                for p in self.params:
+                    p.grad = None
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
+                ooms += 1
+                self.micro_tokens = max(128, self.micro_tokens // 2)
+                if len(group) == 1:
+                    alone += group
+                else:
+                    groups[:0] = [group[: len(group) // 2], group[len(group) // 2:]]
+                continue
             nrm, loss, ntok = r
+            refp32 += redone
             got = [(a, p.grad) for a, p in zip(self.acc, self.params) if p.grad is not None]
             if got:
                 torch._foreach_add_([a for a, _ in got], [g for _, g in got], alpha=1 / scale)
@@ -383,4 +413,7 @@ class GhostStep(DPStep):
             norms += nrm.tolist()
             loss_sum += float((loss / torch.tensor([float(len(units[u])) for u in group], device=device)).sum())
             tokens += ntok
-        return {"loss_sum": loss_sum, "tokens": tokens, "clipped": clipped, "fp32_redone": refp32, "norms": norms}
+        big = super()._accumulate(model, examples, units, alone, pad_id)
+        return {"loss_sum": loss_sum + big["loss_sum"], "tokens": tokens + big["tokens"],
+                "clipped": clipped + big["clipped"], "fp32_redone": refp32 + big["fp32_redone"],
+                "norms": norms + big["norms"], "oom_splits": ooms}

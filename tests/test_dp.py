@@ -244,3 +244,24 @@ def test_units_too_big_for_a_micro_batch_still_match_the_loop(data):
     b = ghost(model, examples, units, batch, CharEncoder.pad_id, step=0)
     assert all(torch.allclose(p.grad, w, rtol=1e-4, atol=1e-6) for p, w in zip(params, want))
     assert (b["clipped"], b["tokens"]) == (a["clipped"], a["tokens"])
+
+
+def test_out_of_memory_splits_the_micro_batch_and_still_matches_the_loop(data, monkeypatch):
+    model, examples, meta = _model_and_rows(data)
+    units = dp.units_of(meta["keys"], "record")
+    batch = list(range(0, len(units), max(1, len(units) // 24)))[:24]
+    params, loop, ghost = _both_steps(model, 0.05, micro_tokens=1200)
+    a = loop(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    want = [p.grad.clone() for p in params]
+    real = dp.GhostStep._micro
+
+    def tight(self, model, rows, owner, n_units, *args):  # a GPU that only fits 3 rows
+        if len(rows) > 3:
+            raise torch.cuda.OutOfMemoryError("fake")
+        return real(self, model, rows, owner, n_units, *args)
+
+    monkeypatch.setattr(dp.GhostStep, "_micro", tight)
+    b = ghost(model, examples, units, batch, CharEncoder.pad_id, step=0)
+    assert b["oom_splits"] > 0 and ghost.micro_tokens < 1200
+    assert all(torch.allclose(p.grad, w, rtol=1e-4, atol=1e-6) for p, w in zip(params, want))
+    assert (b["clipped"], b["tokens"], b["units"]) == (a["clipped"], a["tokens"], a["units"])

@@ -54,17 +54,26 @@ SET_SCALE = {"clinic": 1.0, "support": 1.1}  # support's training text is 9% lon
 #   dprec-e8, dprec-inf, dpper-e8 ...   DP-SGD per record or per person, at that epsilon (inf: no noise);
 #                optional -b<batch>, -lr<lr> and -fp32 for the spike
 DP_VARIANT = re.compile(r"^dp(rec|per)-(?:e(\d+(?:\.\d+)?)|(inf))(?:-b(\d+))?(?:-lr(\d[\d.]*e-\d+|[\d.]+))?(-fp32)?$")
-# DP training minutes on one T4, support, 3 epochs at batch 256, measured in part 9 (10 steps each) with the
-# per-unit loop (dp.DPStep). The runs now use the batched step (dp.GhostStep), which part 13 times first; until
-# then these are the upper bound. Keys: (model, mode, level).
-DP_LOOP_MINUTES = {
-    ("pythia160m", "full", "record"): 59.9, ("pythia160m", "lora", "record"): 70.8,
-    ("pythia410m", "full", "record"): 121.4, ("pythia410m", "lora", "record"): 142.2,
-    ("pythia160m", "full", "person"): 21.3, ("pythia410m", "full", "person"): 45.2,
+# DP training minutes on one T4, support, 3 epochs, wall clock with the model load and the evals.
+# - Record level runs the batched step (dp.GhostStep), timed in part 13: Pythia-160M from the sweep's 12 runs
+#   (about 18 minutes of steps and 7 of load and evals), Pythia-410M LoRA from 20 steps plus twice that overhead.
+#   Pythia-410M full failed in part 13 in its first step, out of memory as far as we can tell, so it's a guess:
+#   Pythia-160M full times 2.35, the ratio of the two LoRA runs.
+# - Person level runs the per-unit loop (dp.DPStep), timed in part 9, plus the same overhead: a person's records
+#   already share one pass, and part 13 timed the batched step slower there.
+DP_MINUTES = {
+    ("pythia160m", "full", "record"): 25.3, ("pythia160m", "lora", "record"): 23.9,
+    ("pythia410m", "full", "record"): 60.0, ("pythia410m", "lora", "record"): 54.0,
+    ("pythia160m", "full", "person"): 28.7, ("pythia410m", "full", "person"): 61.0,
 }
-DP_STEPS = {"record": 279, "person": 84}  # steps in 3 epochs at batch 256 on support (23,742 records, 7,140 people)
-# DP settings per mode, set from the sweep (part 13); None until then
-DP_SETTINGS: dict[str, dict] | None = None
+DP_UNITS = {"record": 23_742, "person": 7_140}  # support seed 0
+# DP settings per mode, from the sweep (part 13: epsilon 8, Pythia-160M, support seed 0), chosen on held-out loss
+# outside the identifiers, as planned. Batch 1024 won for both modes:
+#   full  lr 1e-3: 0.498 (next: batch 256, lr 3e-4: 0.501)     LoRA  lr 3e-3: 0.497 (next: batch 256, lr 3e-3: 0.501)
+# Person level keeps batch 256 people: about 850 records a step, near record level's 1,024, and 84 steps rather
+# than 21. Pythia-410M takes Pythia-160M's settings, as the baseline does.
+DP_SETTINGS: dict[str, dict] | None = {"full": {"dp_batch": 1024, "lr": 1e-3}, "lora": {"dp_batch": 1024, "lr": 3e-3}}
+DP_PERSON_BATCH = 256
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
 
 
@@ -84,6 +93,8 @@ def variant_settings(variant: str, mode: str) -> dict:
         c["precision"] = "fp32"
     if DP_SETTINGS:
         c.update(DP_SETTINGS[mode])
+        if c["dp"] == "person":
+            c["dp_batch"] = DP_PERSON_BATCH
     if batch:
         c["dp_batch"] = int(batch)
     if lr:
@@ -130,8 +141,8 @@ class Job:
         steps = None
         if self.variant.startswith("dp"):
             level = {"rec": "record", "per": "person"}[DP_VARIANT.match(self.variant).group(1)]
-            train = DP_LOOP_MINUTES[(self.model, self.mode, level)] / SET_SCALE["support"]
-            steps = DP_STEPS[level]
+            train = DP_MINUTES[(self.model, self.mode, level)] / SET_SCALE["support"]
+            steps = 3 * round(DP_UNITS[level] / variant_settings(self.variant, self.mode).get("dp_batch", 256))
         if self.kind == "probe":
             m = 2 + (train * self.max_steps / (steps or 280) if self.max_steps else train)
         elif self.kind == "target":
@@ -161,8 +172,10 @@ class Job:
         if self.variant:
             c.update(variant_settings(self.variant, mode), eval_records=1000)  # utility is a headline here
         if c.get("dp"):
-            c["warmup_steps"] = 0.07  # a share of the steps: a DP run has about 280 at batch 256, against 4,400
+            c["warmup_steps"] = 0.07  # a share of the steps: a DP run has 69 to 279, against 4,400
             c["log_every"] = 5
+            if c["dp"] == "record" and self.model == "pythia410m" and mode == "full":
+                c["dp_micro_tokens"] = 1024  # part 13's 2,048 ran out of memory here
         if self.max_steps:
             c.update(max_steps=self.max_steps, eval_records=50)
         return c
@@ -230,6 +243,24 @@ PARTS[9] = _dp_timing_jobs()
 for _seed in SEEDS:
     PARTS[10 + _seed] = _mitigation_jobs(_seed)
 PARTS[13] = _dp_sweep_jobs()
+
+
+def _dp_jobs(set_: str, seed: int) -> list[Job]:
+    """DP-SGD with the sweep's settings. Record level: Pythia-160M full and LoRA at epsilon 1, 3, 8 and infinity
+    (clipping and sampling, no noise); Pythia-410M full at 8 and infinity. Person level at epsilon 8 on support,
+    where repetition leaks, full, both sizes."""
+    jobs = [Job("target", set_, seed, "pythia160m", mode, variant=f"dprec-{e}")
+            for mode in MODES for e in ("e1", "e3", "e8", "inf")]
+    jobs += [Job("target", set_, seed, "pythia410m", "full", variant=f"dprec-{e}") for e in ("e8", "inf")]
+    if set_ == "support":
+        jobs += [Job("target", set_, seed, m, "full", variant="dpper-e8") for m in M5_MODELS]
+    return jobs
+
+
+# parts 14 to 19: one set and seed each, support then clinic, seed by seed
+for _seed in SEEDS:
+    PARTS[14 + 2 * _seed] = _dp_jobs("support", _seed)
+    PARTS[15 + 2 * _seed] = _dp_jobs("clinic", _seed)
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

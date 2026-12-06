@@ -305,8 +305,11 @@ def train(
         sigma = dp.noise_multiplier(cfg.dp_epsilon, delta, q, total)
         dp_info = {"dp_level": cfg.dp, "dp_units": len(units), "dp_sample_rate": q, "dp_delta": delta,
                    "dp_noise_multiplier": sigma, "dp_epsilon_spent": dp.spent_epsilon(sigma, delta, q, total)}
-        dp_step = dp.GhostStep(model, params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed,
-                               micro_tokens=cfg.dp_micro_tokens)
+        if cfg.dp == "record":  # batched: part 13 timed it 3.4x to 4.5x faster than the loop on a T4
+            dp_step = dp.GhostStep(model, params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed,
+                                   micro_tokens=cfg.dp_micro_tokens)
+        else:  # a person's records already share one pass, and part 13 timed the batched step slower here
+            dp_step = dp.DPStep(params, cfg.dp_clip, sigma, q * len(units), amp_dtype, cfg.seed)
     else:
         spe = math.ceil(len(examples) / cfg.batch_size)
         total = cfg.epochs * spe
@@ -347,7 +350,7 @@ def train(
     lengths = [len(x) for x in examples]
     batches_of: dict[int, list[list[int]]] = {}
     win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
-    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0}
+    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0, "oom_splits": 0}
     try:
         while step < end:
             if device.type == "cuda":
@@ -357,7 +360,7 @@ def train(
                 d = dp_step(model, examples, units, dp.poisson_batch(cfg.seed, step, len(units), q), enc.pad_id, step)
                 opt.step()
                 loss, ntok, gnorm = d["loss"], d["tokens"], d["median_norm"]
-                for k in ("units", "clipped", "fp32_redone"):
+                for k in ("units", "clipped", "fp32_redone", "oom_splits"):
                     dp_win[k] += d[k]
             else:
                 epoch, b = divmod(step, spe)
@@ -397,8 +400,9 @@ def train(
                 extra = {"loss_scale": scaler.get_scale(), "skipped_steps": skipped} if scaler.is_enabled() else {}
                 if dp_step:  # grad_norm is then the median unit norm before clipping
                     extra = {"units_per_step": round(dp_win["units"] / n, 1),
-                             "clipped_share": round(dp_win["clipped"] / n, 4), "fp32_redone": dp_win["fp32_redone"]}
-                    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0}
+                             "clipped_share": round(dp_win["clipped"] / n, 4), "fp32_redone": dp_win["fp32_redone"],
+                             "oom_splits": dp_win["oom_splits"]}
+                    dp_win = {"units": 0, "clipped": 0.0, "fp32_redone": 0, "oom_splits": 0}
                 log(event="train", step=step, epoch=round(step / spe, 4), loss=round(win_loss / n, 5),
                     lr=sched.get_last_lr()[0], grad_norm=round(float(gnorm), 4),
                     tokens_per_s=round(win_tok / dt, 1), active_seconds=round(active, 1), **extra)

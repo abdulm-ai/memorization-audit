@@ -54,7 +54,7 @@ def test_the_grid_matches_the_pilot_settings():
 def test_every_part_fits_a_session_with_room_to_spare():
     # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
     # part 9 timed DP with a guess, so it got 2x; part 13's DP times are part 9's, an upper bound
-    assert sorted(grid.PARTS) == list(range(1, 14))
+    assert sorted(grid.PARTS) == list(range(1, 20))
     for p in grid.PARTS:
         assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
     # part 9 only times DP: it has to fit in what's left of a week's quota
@@ -76,9 +76,10 @@ def test_mitigation_jobs():
 
 
 def test_dp_variants_make_valid_configs(tmp_path):
-    for v, want in [("dprec-e8", ("record", 8.0, 256, 5e-5, "fp16")), ("dpper-inf", ("person", None, 256, 5e-5, "fp16")),
-                    ("dprec-e1-b1024-lr3e-4", ("record", 1.0, 1024, 3e-4, "fp16")),
-                    ("dprec-e8-fp32", ("record", 8.0, 256, 5e-5, "fp32"))]:
+    # the sweep's settings (batch 1024, lr 1e-3 for full), person level at batch 256; -b and -lr override them
+    for v, want in [("dprec-e8", ("record", 8.0, 1024, 1e-3, "fp16")), ("dpper-inf", ("person", None, 256, 1e-3, "fp16")),
+                    ("dprec-e1-b256-lr3e-4", ("record", 1.0, 256, 3e-4, "fp16")),
+                    ("dprec-e8-fp32", ("record", 8.0, 1024, 1e-3, "fp32"))]:
         cfg = grid.Job("probe", "support", 0, "pythia160m", "full", variant=v).train_config("d")
         (tmp_path / "c.json").write_text(json.dumps(cfg))
         c = TrainConfig.load(tmp_path / "c.json")
@@ -120,4 +121,19 @@ def test_part_13_times_the_batched_step_first_under_new_names():
     sweep = [j for j in grid.PARTS[13] if not j.max_steps]
     assert len(sweep) == 12 and all(j.model == "pythia160m" and "-e8-b" in j.variant for j in sweep)
     person = grid.Job("probe", "support", 0, "pythia410m", "full", variant="dpper-e8", max_steps=20)
-    assert person.minutes == pytest.approx((2 + 45.2 / 1.1 * 20 / 84) * 1.1)
+    assert person.minutes == pytest.approx((2 + 61.0 / 1.1 * 20 / 84) * 1.1)
+
+
+def test_dp_parts():
+    dp = [j for p in range(14, 20) for j in grid.PARTS[p]]
+    assert len(dp) == 3 * (12 + 10) and all(j.kind == "target" for j in dp)
+    by = Counter((j.set, j.model, j.mode, j.variant) for j in dp)
+    assert by[("clinic", "pythia160m", "lora", "dprec-e1")] == 3 and by[("support", "pythia410m", "full", "dprec-inf")] == 3
+    assert by[("support", "pythia410m", "full", "dpper-e8")] == 3 and by[("clinic", "pythia160m", "full", "dpper-e8")] == 0
+    assert not any(j.model == "pythia410m" and j.variant in ("dprec-e1", "dprec-e3") for j in dp)
+    assert {(j.set, j.seed) for j in grid.PARTS[16]} == {("support", 1)}
+    lora = grid.Job("target", "clinic", 2, "pythia160m", "lora", variant="dprec-e3").train_config("d")
+    assert (lora["dp_batch"], lora["lr"], lora["lora_r"]) == (1024, 3e-3, 16) and lora["dp_epsilon"] == 3.0
+    big = grid.Job("target", "support", 0, "pythia410m", "full", variant="dprec-e8").train_config("d")
+    assert big["dp_micro_tokens"] == 1024
+    assert all(j.score_parts is None for j in dp)  # DP trains on the raw data, canaries too: every part is scored
