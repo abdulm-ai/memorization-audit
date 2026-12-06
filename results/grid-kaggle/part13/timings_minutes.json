@@ -1,0 +1,78 @@
+{
+  "support-s0-pythia410m-lora-dprec-e8-20steps": {
+    "minutes": 3.4,
+    "guessed": 12.393548387096773
+  },
+  "support-s0-pythia410m-full-dprec-e8-20steps": {
+    "minutes": 0.9,
+    "guessed": 10.902508960573478,
+    "failed": true
+  },
+  "support-s0-pythia160m-lora-dprec-e8-20steps": {
+    "minutes": 1.6,
+    "guessed": 7.275268817204302
+  },
+  "support-s0-pythia160m-full-dpper-e8-20steps": {
+    "minutes": 6.8,
+    "guessed": 7.271428571428572
+  },
+  "support-s0-pythia160m-full-dprec-e8-20steps": {
+    "minutes": 1.7,
+    "guessed": 6.493906810035842
+  },
+  "support-s0-pythia410m-full-dpper-e8-20steps": {
+    "minutes": 16.3,
+    "guessed": 12.961904761904764
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b256-lr1e-3": {
+    "minutes": 24.1,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b256-lr3e-3": {
+    "minutes": 24.9,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b256-lr1e-2": {
+    "minutes": 24.1,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b1024-lr1e-3": {
+    "minutes": 23.7,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b1024-lr3e-3": {
+    "minutes": 22.9,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-lora-dprec-e8-b1024-lr1e-2": {
+    "minutes": 23.8,
+    "guessed": 73.0
+  },
+  "support-s0-pythia160m-full-dprec-e8-b256-lr1e-4": {
+    "minutes": 25.8,
+    "guessed": 62.099999999999994
+  },
+  "support-s0-pythia160m-full-dprec-e8-b256-lr3e-4": {
+    "minutes": 26.6,
+    "guessed": 62.099999999999994
+  },
+  "support-s0-pythia160m-full-dprec-e8-b256-lr1e-3": {
+    "minutes": 25.7,
+    "guessed": 62.099999999999994
+  },
+  "support-s0-pythia160m-full-dprec-e8-b1024-lr1e-4": {
+    "minutes": 25.1,
+    "guessed": 62.099999999999994
+  },
+  "support-s0-pythia160m-full-dprec-e8-b1024-lr3e-4": {
+    "minutes": 24.2,
+    "guessed": 62.099999999999994
+  },
+  "support-s0-pythia160m-full-dprec-e8-b1024-lr1e-3": {
+    "minutes": 24.7,
+    "guessed": 62.099999999999994
+  },
+  "reports": {
+    "minutes": 0.0
+  }
+}

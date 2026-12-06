@@ -1,0 +1,4 @@
+[
+  "part 13",
+  "failed: {'support-s0-pythia410m-full-dprec-e8-20steps': '[support-s0-pythia410m-full-dprec-e8-20steps gpu0] failed with exit code 1: /usr/bin/python3 -m memaudit train /kaggle/working/configs/support-s0-pythia410m-full-dprec-e8-20steps.json --runs /tmp/memaudit-runs'}"
+]

@@ -1,0 +1,49 @@
+{
+  "config": {
+    "set_name": "support",
+    "seed": 0,
+    "people": 10000,
+    "heldout_frac": 0.3,
+    "forget_fracs": [
+      0.01,
+      0.05,
+      0.1
+    ],
+    "mean_extra_records": 2.5,
+    "max_records": 20,
+    "canary_copies": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "canaries_per_count": 10,
+    "reference_canaries": 100
+  },
+  "versions": {
+    "memaudit": "0.1.0",
+    "faker": "40.0.0"
+  },
+  "counts": {
+    "people": 10000,
+    "train_people": 7000,
+    "heldout_people": 3000,
+    "records": 30116,
+    "train_records": 21202,
+    "canaries": 340,
+    "canary_copies": 2540,
+    "train_examples": 23742,
+    "train_chars": 5981564
+  },
+  "sha256": {
+    "people.jsonl": "6c6f108e51117d4af6cb437332c498f0408a58da8d0a3788afa0d1c1916caae2",
+    "records.jsonl": "c7da14545c19735d1fb667435b102c5dcd304c8fc658bab83b95c8dfa934daec",
+    "canaries.jsonl": "82a384a780a89dc6c2f0ee9d6acb45f5b9ea13fbaa922f8a0318b059ce8bacf2",
+    "train.jsonl": "59c29fd5b6e4612ace6eba1719acb8b10f7c8c0393bb4de4411d4a58a3535657",
+    "splits.json": "a87401a116fd3faa34b8e752366b95baed10d5c70850f769ea547f271448b61f",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  }
+}
