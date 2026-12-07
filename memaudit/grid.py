@@ -58,7 +58,8 @@ DP_VARIANT = re.compile(r"^dp(rec|per)-(?:e(\d+(?:\.\d+)?)|(inf))(?:-b(\d+))?(?:
 # - Record level runs the batched step (dp.GhostStep), timed in part 13: Pythia-160M from the sweep's 12 runs
 #   (about 18 minutes of steps and 7 of load and evals), Pythia-410M LoRA from 20 steps plus twice that overhead.
 #   Pythia-410M full failed in part 13 in its first step, out of memory as far as we can tell, so it's a guess:
-#   Pythia-160M full times 2.35, the ratio of the two LoRA runs.
+#   Pythia-160M full times 2.35, the ratio of the two LoRA runs. Part 14 ran every kind on support seed 0 within
+#   6% of these times (Pythia-410M full: 104 minutes with scoring, against 107 guessed).
 # - Person level runs the per-unit loop (dp.DPStep), timed in part 9, plus the same overhead: a person's records
 #   already share one pass, and part 13 timed the batched step slower there.
 DP_MINUTES = {
@@ -74,6 +75,12 @@ DP_UNITS = {"record": 23_742, "person": 7_140}  # support seed 0
 # than 21. Pythia-410M takes Pythia-160M's settings, as the baseline does.
 DP_SETTINGS: dict[str, dict] | None = {"full": {"dp_batch": 1024, "lr": 1e-3}, "lora": {"dp_batch": 1024, "lr": 3e-3}}
 DP_PERSON_BATCH = 256
+# Epsilon infinity (clipping and sampling, no noise) gets its own learning rate. At DP's lr it diverged in
+# part 14 for full fine-tuning (train loss 4 to 18 in 10 steps, held-out loss 1.29 against 0.99 at epsilon 8):
+# Adam divides by the gradient's second moment, which DP's noise inflates, so without the noise every weight
+# moves the full lr each step. LoRA came through (0.93, every rule right). Part 20 sweeps it by the same rule;
+# None until then, and the inf runs wait for it.
+DP_INF_LR: dict[str, float] | None = None
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
 
 
@@ -95,6 +102,8 @@ def variant_settings(variant: str, mode: str) -> dict:
         c.update(DP_SETTINGS[mode])
         if c["dp"] == "person":
             c["dp_batch"] = DP_PERSON_BATCH
+    if inf and DP_INF_LR:
+        c["lr"] = DP_INF_LR[mode]
     if batch:
         c["dp_batch"] = int(batch)
     if lr:
@@ -245,22 +254,38 @@ for _seed in SEEDS:
 PARTS[13] = _dp_sweep_jobs()
 
 
+def _dp_inf_jobs(set_: str, seed: int) -> list[Job]:
+    """Epsilon infinity at record level: Pythia-160M full and LoRA, Pythia-410M full."""
+    return [Job("target", set_, seed, m, mode, variant="dprec-inf")
+            for m, mode in (("pythia160m", "full"), ("pythia160m", "lora"), ("pythia410m", "full"))]
+
+
 def _dp_jobs(set_: str, seed: int) -> list[Job]:
-    """DP-SGD with the sweep's settings. Record level: Pythia-160M full and LoRA at epsilon 1, 3, 8 and infinity
-    (clipping and sampling, no noise); Pythia-410M full at 8 and infinity. Person level at epsilon 8 on support,
-    where repetition leaks, full, both sizes."""
+    """DP-SGD with the sweep's settings. Record level: Pythia-160M full and LoRA at epsilon 1, 3 and 8;
+    Pythia-410M full at 8. Person level at epsilon 8 on support, where repetition leaks, full, both sizes.
+    Part 14 also ran epsilon infinity at DP's lr (see DP_INF_LR); the other parts leave it to its own lr."""
     jobs = [Job("target", set_, seed, "pythia160m", mode, variant=f"dprec-{e}")
-            for mode in MODES for e in ("e1", "e3", "e8", "inf")]
-    jobs += [Job("target", set_, seed, "pythia410m", "full", variant=f"dprec-{e}") for e in ("e8", "inf")]
+            for mode in MODES for e in ("e1", "e3", "e8")]
+    jobs.append(Job("target", set_, seed, "pythia410m", "full", variant="dprec-e8"))
     if set_ == "support":
         jobs += [Job("target", set_, seed, m, "full", variant="dpper-e8") for m in M5_MODELS]
     return jobs
+
+
+def _dp_inf_sweep_jobs() -> list[Job]:
+    """Part 20: the learning rate for epsilon infinity, Pythia-160M, support seed 0, train only, judged on held-out
+    loss outside the identifiers as in part 13. Part 14 ran full at 1e-3 and LoRA at 3e-3 already."""
+    return [Job("probe", "support", 0, "pythia160m", mode, variant=f"dprec-inf-lr{lr}")
+            for mode, lrs in (("full", ("3e-5", "1e-4", "3e-4")), ("lora", ("1e-3", "1e-2"))) for lr in lrs]
 
 
 # parts 14 to 19: one set and seed each, support then clinic, seed by seed
 for _seed in SEEDS:
     PARTS[14 + 2 * _seed] = _dp_jobs("support", _seed)
     PARTS[15 + 2 * _seed] = _dp_jobs("clinic", _seed)
+# part 14 as it ran, with epsilon infinity at DP's lr
+PARTS[14] = PARTS[14] + [j for j in _dp_inf_jobs("support", 0)]
+PARTS[20] = _dp_inf_sweep_jobs()
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

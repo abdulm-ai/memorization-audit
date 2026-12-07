@@ -3,8 +3,8 @@
 #
 # Milestones 4 and 5 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
 # (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
-# are the mitigations that don't need DP, 13 times the batched DP step, then sweeps DP's settings, and 14 to 19
-# train and score the DP models, one set and seed each.
+# are the mitigations that don't need DP, 13 times the batched DP step, then sweeps DP's settings, 14 to 19
+# train and score the DP models, one set and seed each, and 20 sweeps the learning rate for epsilon infinity.
 # This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build, and
@@ -20,7 +20,7 @@
 # Needs: GPU T4 x2, internet on, and the code dataset as an input.
 
 # %% Settings
-PART = 1  # which part of the grid to run, 1 to 19: change this number for each run
+PART = 1  # which part of the grid to run, 1 to 20: change this number for each run
 REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
 
 # %% include: setup.py
