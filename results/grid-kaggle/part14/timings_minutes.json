@@ -1,0 +1,53 @@
+{
+  "support-s0-pythia410m-full-dprec-e8": {
+    "minutes": 103.8,
+    "guessed": 106.97000000000001
+  },
+  "support-s0-pythia410m-full-dpper-e8": {
+    "minutes": 111.1,
+    "guessed": 107.97000000000001
+  },
+  "support-s0-pythia160m-full-dpper-e8": {
+    "minutes": 55.5,
+    "guessed": 52.46
+  },
+  "support-s0-pythia410m-full-dprec-inf": {
+    "minutes": 104.2,
+    "guessed": 106.97000000000001
+  },
+  "support-s0-pythia160m-full-dprec-e1": {
+    "minutes": 49.6,
+    "guessed": 49.06
+  },
+  "support-s0-pythia160m-full-dprec-e3": {
+    "minutes": 49.0,
+    "guessed": 49.06
+  },
+  "support-s0-pythia160m-full-dprec-e8": {
+    "minutes": 49.6,
+    "guessed": 49.06
+  },
+  "support-s0-pythia160m-full-dprec-inf": {
+    "minutes": 48.2,
+    "guessed": 49.06
+  },
+  "support-s0-pythia160m-lora-dprec-e1": {
+    "minutes": 49.5,
+    "guessed": 47.660000000000004
+  },
+  "support-s0-pythia160m-lora-dprec-e3": {
+    "minutes": 48.8,
+    "guessed": 47.660000000000004
+  },
+  "support-s0-pythia160m-lora-dprec-e8": {
+    "minutes": 49.2,
+    "guessed": 47.660000000000004
+  },
+  "support-s0-pythia160m-lora-dprec-inf": {
+    "minutes": 46.8,
+    "guessed": 47.660000000000004
+  },
+  "reports": {
+    "minutes": 3.1
+  }
+}
