@@ -1,0 +1,25 @@
+{
+  "support-s0-pythia160m-full-dprec-inf-lr3e-5": {
+    "minutes": 22.6,
+    "guessed": 27.500000000000004
+  },
+  "support-s0-pythia160m-full-dprec-inf-lr1e-4": {
+    "minutes": 22.8,
+    "guessed": 27.500000000000004
+  },
+  "support-s0-pythia160m-lora-dprec-inf-lr1e-3": {
+    "minutes": 21.5,
+    "guessed": 26.099999999999998
+  },
+  "support-s0-pythia160m-full-dprec-inf-lr3e-4": {
+    "minutes": 22.5,
+    "guessed": 27.500000000000004
+  },
+  "support-s0-pythia160m-lora-dprec-inf-lr1e-2": {
+    "minutes": 20.3,
+    "guessed": 26.099999999999998
+  },
+  "reports": {
+    "minutes": 0.0
+  }
+}
