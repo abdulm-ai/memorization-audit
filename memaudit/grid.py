@@ -78,9 +78,11 @@ DP_PERSON_BATCH = 256
 # Epsilon infinity (clipping and sampling, no noise) gets its own learning rate. At DP's lr it diverged in
 # part 14 for full fine-tuning (train loss 4 to 18 in 10 steps, held-out loss 1.29 against 0.99 at epsilon 8):
 # Adam divides by the gradient's second moment, which DP's noise inflates, so without the noise every weight
-# moves the full lr each step. LoRA came through (0.93, every rule right). Part 20 sweeps it by the same rule;
-# None until then, and the inf runs wait for it.
-DP_INF_LR: dict[str, float] | None = None
+# moves the full lr each step. LoRA came through (0.93, every rule right). Part 20 swept it by the same rule
+# (held-out loss outside the identifiers, Pythia-160M, support seed 0, every rule right in each but 1e-2):
+#   full  3e-5: 0.475   1e-4: 0.474   3e-4: 0.486   (1e-3, part 14: 0.573)
+#   LoRA  1e-3: 0.479   (3e-3, part 14: 0.485)   1e-2: 2.789, diverged
+DP_INF_LR: dict[str, float] | None = {"full": 1e-4, "lora": 1e-3}
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
 
 
@@ -263,7 +265,7 @@ def _dp_inf_jobs(set_: str, seed: int) -> list[Job]:
 def _dp_jobs(set_: str, seed: int) -> list[Job]:
     """DP-SGD with the sweep's settings. Record level: Pythia-160M full and LoRA at epsilon 1, 3 and 8;
     Pythia-410M full at 8. Person level at epsilon 8 on support, where repetition leaks, full, both sizes.
-    Part 14 also ran epsilon infinity at DP's lr (see DP_INF_LR); the other parts leave it to its own lr."""
+    Part 14 also ran epsilon infinity at DP's lr (see DP_INF_LR); parts 21 and 22 run it at its own."""
     jobs = [Job("target", set_, seed, "pythia160m", mode, variant=f"dprec-{e}")
             for mode in MODES for e in ("e1", "e3", "e8")]
     jobs.append(Job("target", set_, seed, "pythia410m", "full", variant="dprec-e8"))
@@ -283,9 +285,11 @@ def _dp_inf_sweep_jobs() -> list[Job]:
 for _seed in SEEDS:
     PARTS[14 + 2 * _seed] = _dp_jobs("support", _seed)
     PARTS[15 + 2 * _seed] = _dp_jobs("clinic", _seed)
-# part 14 as it ran, with epsilon infinity at DP's lr
-PARTS[14] = PARTS[14] + [j for j in _dp_inf_jobs("support", 0)]
 PARTS[20] = _dp_inf_sweep_jobs()
+# epsilon infinity at its own lr, one set per part, all three seeds (support seed 0's runs in part 14, at DP's lr,
+# are kept in its results; list part 21 after 14 for `memaudit summary`, so these replace them)
+PARTS[21] = [j for s in SEEDS for j in _dp_inf_jobs("support", s)]
+PARTS[22] = [j for s in SEEDS for j in _dp_inf_jobs("clinic", s)]
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

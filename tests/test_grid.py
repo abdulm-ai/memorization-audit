@@ -54,7 +54,7 @@ def test_the_grid_matches_the_pilot_settings():
 def test_every_part_fits_a_session_with_room_to_spare():
     # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
     # part 9 timed DP with a guess, so it got 2x; part 13's DP times are part 9's, an upper bound
-    assert sorted(grid.PARTS) == list(range(1, 21))
+    assert sorted(grid.PARTS) == list(range(1, 23))
     for p in grid.PARTS:
         assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
     # part 9 only times DP: it has to fit in what's left of a week's quota
@@ -77,7 +77,7 @@ def test_mitigation_jobs():
 
 def test_dp_variants_make_valid_configs(tmp_path):
     # the sweep's settings (batch 1024, lr 1e-3 for full), person level at batch 256; -b and -lr override them
-    for v, want in [("dprec-e8", ("record", 8.0, 1024, 1e-3, "fp16")), ("dpper-inf", ("person", None, 256, 1e-3, "fp16")),
+    for v, want in [("dprec-e8", ("record", 8.0, 1024, 1e-3, "fp16")), ("dpper-inf", ("person", None, 256, 1e-4, "fp16")),
                     ("dprec-e1-b256-lr3e-4", ("record", 1.0, 256, 3e-4, "fp16")),
                     ("dprec-e8-fp32", ("record", 8.0, 1024, 1e-3, "fp32"))]:
         cfg = grid.Job("probe", "support", 0, "pythia160m", "full", variant=v).train_config("d")
@@ -126,13 +126,18 @@ def test_part_13_times_the_batched_step_first_under_new_names():
 
 def test_dp_parts():
     dp = [j for p in range(14, 20) for j in grid.PARTS[p]]
-    assert len(dp) == 3 * (9 + 7) + 3 and all(j.kind == "target" for j in dp)
+    assert len(dp) == 3 * (9 + 7) and all(j.kind == "target" for j in dp)
     by = Counter((j.set, j.model, j.mode, j.variant) for j in dp)
     assert by[("clinic", "pythia160m", "lora", "dprec-e1")] == 3 and by[("support", "pythia410m", "full", "dprec-e8")] == 3
-    # epsilon infinity: only part 14 as it ran, at DP's lr, until part 20 picks its own
-    inf = [j for j in dp if j.variant == "dprec-inf"]
-    assert len(inf) == 3 and all(j in grid.PARTS[14] for j in inf) and grid.DP_INF_LR is None
-    assert grid.Job("target", "support", 0, "pythia160m", "full", variant="dprec-inf").train_config("d")["lr"] == 1e-3
+    # epsilon infinity: its own lr from part 20, in parts 21 (support) and 22 (clinic), every seed
+    assert not any(j.variant == "dprec-inf" for j in dp)
+    inf = grid.PARTS[21] + grid.PARTS[22]
+    assert len(inf) == 18 and {(j.set, j.seed) for j in grid.PARTS[21]} == {("support", s) for s in grid.SEEDS}
+    full = grid.Job("target", "support", 0, "pythia160m", "full", variant="dprec-inf").train_config("d")
+    lora = grid.Job("target", "clinic", 1, "pythia160m", "lora", variant="dprec-inf").train_config("d")
+    assert (full["lr"], full["dp_epsilon"], lora["lr"]) == (1e-4, None, 1e-3)
+    # an explicit lr in the variant still wins (the sweep)
+    assert grid.Job("probe", "support", 0, "pythia160m", "full", variant="dprec-inf-lr3e-5").train_config("d")["lr"] == 3e-5
     sweep = grid.PARTS[20]
     assert all(j.kind == "probe" and not j.max_steps for j in sweep) and len(sweep) == 5
     assert sorted(j.train_config("d")["lr"] for j in sweep if j.mode == "full") == [3e-5, 1e-4, 3e-4]
