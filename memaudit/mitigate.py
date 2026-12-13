@@ -35,7 +35,9 @@ RAW_FILES = ("people.jsonl", "records.jsonl", "canaries.jsonl", "splits.json", "
 
 
 def _jsonl(path: Path) -> list[dict]:
-    opener = gzip.open if path.suffix == ".gz" else open
+    """A JSON-lines file, gzipped or not: told by its first bytes, not its name (Kaggle unpacks a .gz it's given)."""
+    with open(path, "rb") as f:
+        opener = gzip.open if f.read(2) == b"\x1f\x8b" else open
     with opener(path, "rt", encoding="utf-8") as f:
         return [json.loads(line) for line in f]
 

@@ -148,3 +148,15 @@ def test_dedup_finds_canary_copies_and_a_planted_near_duplicate(data, tmp_path):
     rep2 = dedup(d2)
     assert rep2["near@0.8"]["removed"].get("record", 0) == rep["near@0.8"]["removed"].get("record", 0) + 1
     assert rep2["near@0.8"]["records_whose_twin_is_the_same_person"] >= 1
+
+
+def test_detections_load_gzipped_or_not_whatever_the_name(tmp_path):
+    # Kaggle unpacks a .gz inside an uploaded zip, so the same detections can arrive plain
+    rows = [{"id": "r1", "found": [[0, 3, "EMAIL", 0.9]]}, {"id": "r2", "found": []}]
+    text = "".join(json.dumps(r) + "\n" for r in rows)
+    want = {"r1": [[0, 3, "EMAIL", 0.9]], "r2": []}
+    (tmp_path / "a.jsonl.gz").write_bytes(gzip.compress(text.encode()))
+    (tmp_path / "b.jsonl").write_text(text, encoding="utf-8")
+    (tmp_path / "c").write_bytes(gzip.compress(text.encode()))
+    for name in ("a.jsonl.gz", "b.jsonl", "c"):
+        assert load_detections(tmp_path / name) == want, name

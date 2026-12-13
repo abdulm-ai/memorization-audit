@@ -4,7 +4,8 @@
 # Milestones 4 and 5 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
 # (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
 # are the mitigations that don't need DP, 13 times the batched DP step, then sweeps DP's settings, 14 to 19
-# train and score the DP models, one set and seed each, and 20 sweeps the learning rate for epsilon infinity.
+# train and score the DP models, one set and seed each, 20 sweeps the learning rate for epsilon infinity, and
+# 21 and 22 train and score those models, one set each.
 # This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build, and
@@ -20,7 +21,7 @@
 # Needs: GPU T4 x2, internet on, and the code dataset as an input.
 
 # %% Settings
-PART = 1  # which part of the grid to run, 1 to 20: change this number for each run
+PART = 1  # which part of the grid to run, 1 to 22: change this number for each run
 REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
 
 # %% include: setup.py
@@ -55,6 +56,24 @@ DATASETS = {k: dataset(*k) for k in sets}
 VARIANT_SHA256 = json.loads((CODE / "results" / "mitigations" / "variants.json").read_text(encoding="utf-8"))
 
 
+def presidio_detections(set_name: str, seed: int) -> pathlib.Path:
+    """Presidio's detections, in whatever form Kaggle left them. It unpacks archives inside an uploaded zip, so the
+    .jsonl.gz can arrive as a plain .jsonl, or as a folder holding one (part 10's first run found no .gz)."""
+    folder = CODE / "results" / "mitigations"
+    stem = f"presidio-{set_name}-s{seed}"
+    names = (f"{stem}.jsonl.gz", f"{stem}.jsonl", stem)
+    for n in names:
+        if (folder / n).is_file():
+            return folder / n
+    for n in names:
+        if (folder / n).is_dir():
+            files = [f for f in (folder / n).rglob("*") if f.is_file()]
+            if len(files) == 1:
+                return files[0]
+    raise FileNotFoundError(f"no Presidio detections for {set_name} seed {seed} in {folder}; it holds: "
+                            + ", ".join(sorted(p.name + ("/" if p.is_dir() else "") for p in folder.iterdir())))
+
+
 def variant_data(set_name: str, seed: int, v: str) -> pathlib.Path:
     """A mitigated copy of a dataset, where only train.jsonl differs, checked against the local build."""
     base = DATASETS[(set_name, seed)]
@@ -65,7 +84,8 @@ def variant_data(set_name: str, seed: int, v: str) -> pathlib.Path:
         elif TEST:  # Presidio's detections are for the full-size data: the test scrubs every identifier instead
             args = ["cap", str(base), "--k", "0"]
         else:
-            det = CODE / "results" / "mitigations" / f"presidio-{set_name}-s{seed}.jsonl.gz"
+            det = presidio_detections(set_name, seed)
+            print(f"{set_name} seed {seed}: Presidio's detections from {det.relative_to(CODE)}")
             args = ["scrub", str(base), "--detections", str(det)]
         sh(sys.executable, "-m", "memaudit", "mitigate", *args, "--out", str(out))
     m = json.loads((out / "mitigation.json").read_text(encoding="utf-8"))
