@@ -1,0 +1,61 @@
+{
+  "support-s0-pythia410m-lora-r4": {
+    "minutes": 77.5,
+    "guessed": 60.720000000000006
+  },
+  "support-s0-pythia410m-full-presidio": {
+    "minutes": 84.7,
+    "guessed": 75.35000000000001
+  },
+  "clinic-s0-pythia410m-lora-r4": {
+    "minutes": 61.8,
+    "guessed": 55.2
+  },
+  "support-s0-pythia410m-lora-r64": {
+    "minutes": 78.5,
+    "guessed": 60.720000000000006
+  },
+  "clinic-s0-pythia410m-lora-r64": {
+    "minutes": 62.9,
+    "guessed": 55.2
+  },
+  "support-s0-pythia410m-full-cap0": {
+    "minutes": 67.9,
+    "guessed": 54.21350000000001
+  },
+  "support-s0-pythia160m-full-presidio": {
+    "minutes": 44.0,
+    "guessed": 33.99
+  },
+  "support-s0-pythia410m-full-cap1": {
+    "minutes": 66.1,
+    "guessed": 54.21350000000001
+  },
+  "support-s0-pythia160m-lora-r4": {
+    "minutes": 39.9,
+    "guessed": 30.690000000000005
+  },
+  "support-s0-pythia160m-lora-r64": {
+    "minutes": 37.6,
+    "guessed": 30.690000000000005
+  },
+  "clinic-s0-pythia160m-lora-r4": {
+    "minutes": 34.6,
+    "guessed": 27.900000000000002
+  },
+  "clinic-s0-pythia160m-lora-r64": {
+    "minutes": 32.8,
+    "guessed": 27.900000000000002
+  },
+  "support-s0-pythia160m-full-cap0": {
+    "minutes": 33.6,
+    "guessed": 23.298000000000005
+  },
+  "support-s0-pythia160m-full-cap1": {
+    "minutes": 32.7,
+    "guessed": 23.298000000000005
+  },
+  "reports": {
+    "minutes": 3.3
+  }
+}

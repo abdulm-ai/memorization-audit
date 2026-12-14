@@ -1,0 +1,14 @@
+{
+  "kind": "cap",
+  "k": 1,
+  "replaced_spans": {
+    "account": 6899,
+    "address": 2682,
+    "email": 10433,
+    "phone": 3834
+  },
+  "source": "/kaggle/working/memorization-audit/data/support/seed0",
+  "source_train_sha256": "59c29fd5b6e4612ace6eba1719acb8b10f7c8c0393bb4de4411d4a58a3535657",
+  "train_sha256": "4fac3666d3905cbf477a71eeeed24573763dc33465ce7a627685ea43ba83efca",
+  "changed_rows": 12918
+}

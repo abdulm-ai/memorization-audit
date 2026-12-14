@@ -1,0 +1,104 @@
+{
+  "kind": "scrub",
+  "detector": "presidio",
+  "min_score": 0.0,
+  "detections_sha256": "0e1eafc05306bf897c01c5da5f92581b88340118238323c7a1afab58e9095b78",
+  "recall": {
+    "min_score": 0.0,
+    "fields": {
+      "account": {
+        "n": 12622,
+        "caught": 0.04927903660275709,
+        "partial": 0.09800348597686578,
+        "missed": 0.8527174774203771,
+        "caught_by": {
+          "PHONE_NUMBER": 1063,
+          "DATE_TIME": 680,
+          "LOCATION": 114,
+          "NRP": 54
+        }
+      },
+      "address": {
+        "n": 6801,
+        "caught": 0.0,
+        "partial": 0.9157476841640935,
+        "missed": 0.08425231583590649,
+        "caught_by": {
+          "LOCATION": 6278,
+          "PERSON": 3832,
+          "DATE_TIME": 706,
+          "NRP": 164
+        }
+      },
+      "canary_name": {
+        "n": 140,
+        "caught": 0.9785714285714285,
+        "partial": 0.0,
+        "missed": 0.02142857142857143,
+        "caught_by": {
+          "PERSON": 137
+        }
+      },
+      "canary_secret": {
+        "n": 140,
+        "caught": 0.7857142857142857,
+        "partial": 0.0,
+        "missed": 0.21428571428571427,
+        "caught_by": {
+          "DATE_TIME": 86,
+          "US_BANK_NUMBER": 70,
+          "US_DRIVER_LICENSE": 70,
+          "US_PASSPORT": 70
+        }
+      },
+      "email": {
+        "n": 16870,
+        "caught": 1.0,
+        "partial": 0.0,
+        "missed": 0.0,
+        "caught_by": {
+          "URL": 27927,
+          "EMAIL_ADDRESS": 16870,
+          "PERSON": 796,
+          "US_DRIVER_LICENSE": 24
+        }
+      },
+      "name": {
+        "n": 21202,
+        "caught": 0.9849542495990944,
+        "partial": 0.004716536175832469,
+        "missed": 0.010329214225073106,
+        "caught_by": {
+          "PERSON": 20888,
+          "LOCATION": 82,
+          "NRP": 17,
+          "DATE_TIME": 8
+        }
+      },
+      "phone": {
+        "n": 8539,
+        "caught": 0.9506968029043213,
+        "partial": 0.0,
+        "missed": 0.04930319709567865,
+        "caught_by": {
+          "PHONE_NUMBER": 8118,
+          "DATE_TIME": 11,
+          "LOCATION": 9
+        }
+      }
+    },
+    "public_chars_scrubbed": 0.13104501458507903,
+    "false_detections": {
+      "DATE_TIME": 43795,
+      "US_DRIVER_LICENSE": 21202,
+      "PERSON": 3119,
+      "PHONE_NUMBER": 1628,
+      "LOCATION": 779,
+      "NRP": 200
+    }
+  },
+  "source": "/kaggle/working/memorization-audit/data/support/seed0",
+  "source_train_sha256": "59c29fd5b6e4612ace6eba1719acb8b10f7c8c0393bb4de4411d4a58a3535657",
+  "train_sha256": "4f1d590b43547c69ae31f914bfc4a9f6fae18ae0d88e0b1ebb24a2e7f06a7a7a",
+  "changed_rows": 23710
+}
