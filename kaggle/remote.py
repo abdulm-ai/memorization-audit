@@ -30,12 +30,25 @@ ACCELERATOR = "NvidiaTeslaT4"  # GPU T4 x2 (the CLI's own name for it)
 KAGGLE = os.environ.get("KAGGLE_CLI") or shutil.which("kaggle") or str(ROOT / ".venv-kaggle" / "Scripts" / "kaggle.exe")
 
 
+# What the CLI says when its OAuth access token has lapsed. Its own refresh counts a token as expired only
+# 30 minutes after it expires (kagglesdk KaggleCredentials.access_token_has_expired), so for that half hour
+# every call fails like this, and then works again once the refresh happens.
+AUTH_GAP = ("Authentication required", "Permission 'kernels.get' was denied", "Unauthenticated", "401")
+AUTH_WAIT_MINUTES = 45
+
+
 def kaggle(*args: str, capture: bool = True) -> str:
-    p = subprocess.run([KAGGLE, *args], capture_output=capture, text=True, encoding="utf-8", errors="replace")
-    out = (p.stdout or "") + (p.stderr or "")
-    if p.returncode != 0:
+    deadline = time.time() + AUTH_WAIT_MINUTES * 60
+    while True:
+        p = subprocess.run([KAGGLE, *args], capture_output=capture, text=True, encoding="utf-8", errors="replace")
+        out = (p.stdout or "") + (p.stderr or "")
+        if p.returncode == 0 and not any(s in out for s in AUTH_GAP[:2]):
+            return out
+        if any(s in out for s in AUTH_GAP) and time.time() < deadline:
+            print(time.strftime("%H:%M"), "signed-in token lapsed, retrying in 5 minutes", flush=True)
+            time.sleep(300)
+            continue
         raise SystemExit(f"kaggle {' '.join(args)} failed ({p.returncode}):\n{out.strip()}")
-    return out
 
 
 def git(*args: str) -> str:
