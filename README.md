@@ -286,6 +286,27 @@ What this shows:
 - **Retraining the same config doesn't give the same model.** Pythia-160M full on clinic seed 0 has exactly the pilot's settings, data and batch order, and its base-model scores match milestone 3's to the digit. The fine-tune doesn't: loss AUROC 0.687 against 0.652, LiRA offline 0.960 against 0.939. Training losses agree to 0.002 at step 25 and drift from there, most likely from GPU non-determinism (CUDA's embedding backward adds in whatever order the threads finish). Across seeds the spread is bigger still, and widest for Pythia-410M full on clinic, where loss AUROC is 0.698, 0.738 and 0.843. The end-of-training loss tracks it (0.681, 0.667, 0.620): that model sits near the point where it starts to memorise, and small differences in training swing it. A single run can't separate two settings 0.03 apart, so the mitigations need the same 3 seeds.
 - **Larger models repeat what they memorised.** Pythia-410M full on clinic seed 0 put an inserted canary in 1,380 of its 4,000 free samples, but only 30 distinct ones, mostly the 32- and 64-copy canaries. Counting leaked samples and counting leaked secrets give very different numbers, so the results report both.
 
+## Unlearning
+
+`python -m memaudit unlearn` takes a trained model and makes it forget 1%, 5% or 10% of the people it was trained on, without retraining. `python -m memaudit forget` then compares the result with the model it started from and with one retrained from scratch without those people. The retrained model is the target: a good unlearned model treats the forgotten people as that one does, which isn't the same as finding them as unlikely as possible.
+
+| Method | What it does |
+|--------|--------------|
+| `ga` | Gradient ascent on the forgotten people's records (Jang et al., 2023) |
+| `gd` | The same, plus ordinary training on the other records |
+| `npo` | Negative preference optimisation (Zhang et al., 2024) plus training on the other records. Its pull on a record fades as the record is forgotten |
+| `rmu` | Pushes one layer's activations on the forgotten records towards a random direction, and holds them still on the others (Li et al., 2024) |
+
+**One stopping rule for all four.** When to stop decides most of the outcome: too early and the people are still there, too late and the model is damaged. Every method stops at the first check where the loss attack can't tell the forgotten people from a fixed sample of held-out people (AUROC at or under 0.5). A team without a retrained model could use the same rule. It's necessary, not sufficient: damage everything equally and it passes too. So the report always puts the cost in held-out loss next to it. The held-out people used for stopping are left out of the report.
+
+**What the report measures:**
+
+- every membership attack on the forgotten people against held-out ones, and each attack backwards too, because someone who stands out as too unlikely has also been given away;
+- a Kolmogorov-Smirnov test of per-person loss against the retrained model, as in TOFU (Maini et al., 2024), and how far each person's own loss lands from where retraining puts it, which matching distributions can hide;
+- the identifiers still extracted from forgotten, retained and held-out people;
+- membership for the people who weren't forgotten, since removing some can expose others (Carlini et al., 2022);
+- held-out loss outside the identifiers, before and after.
+
 ## Run it
 
 ```bash

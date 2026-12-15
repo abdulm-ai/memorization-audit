@@ -1,11 +1,12 @@
 # %% [markdown]
 # # memorization-audit: the grid
 #
-# Milestones 4 and 5 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
+# Milestones 4 to 6 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
 # (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
 # are the mitigations that don't need DP, 13 times the batched DP step, then sweeps DP's settings, 14 to 19
 # train and score the DP models, one set and seed each, 20 sweeps the learning rate for epsilon infinity, and
-# 21 and 22 train and score those models, one set each.
+# 21 and 22 train and score those models, one set each. 23 sweeps the unlearning methods' settings, and 24 to 29
+# run them next to models retrained without the forgotten people, one set and seed each.
 # This notebook runs the part set below:
 #
 # 1. installs the code and regenerates the part's dataset, checking it's byte-identical to the local build, and
@@ -21,13 +22,15 @@
 # Needs: GPU T4 x2, internet on, and the code dataset as an input.
 
 # %% Settings
-PART = 1  # which part of the grid to run, 1 to 22: change this number for each run
+PART = 1  # which part of the grid to run, 1 to 29: change this number for each run
 REQUIRED = "memaudit/grid.py"  # the code dataset must have this file
 
 # %% include: setup.py
 exec((__import__("pathlib").Path(__file__).parent / "setup.py").read_text(encoding="utf-8"))
 
 # %% The part's jobs
+import dataclasses
+
 sys.path.insert(0, str(CODE))
 from memaudit import grid  # noqa: E402
 
@@ -43,6 +46,8 @@ if TEST:
                         and not (j.kind == "shadow" and j.shadow[0] >= 2)]
     grid.PARTS[PART] = [grid.Job(j.kind, j.set, j.seed, j.model, j.mode, j.records_only, (j.shadow[0], 2))
                         if j.kind == "shadow" else j for j in grid.PARTS[PART]]
+    # unlearning: a target and two of its methods
+    grid.PARTS[PART] = [dataclasses.replace(j, methods=j.methods[:1] + j.methods[-1:]) for j in grid.PARTS[PART]]
     if PART >= 9:  # one of each kind
         grid.PARTS[PART] = grid.PARTS[PART][:3] + grid.PARTS[PART][-1:]
     if os.environ.get("NOTEBOOK_ONLY"):  # a slow CPU: just these jobs (comma-separated name endings)
@@ -119,6 +124,10 @@ def earlier(job) -> pathlib.Path | None:
             if (log.parent / "done.json").exists() or (job.max_steps and job.max_steps in steps):
                 return log.parent
         return None
+    if job.kind == "unlearn":  # several runs from one target: done means all of it, so a partial one starts over
+        for log in INPUT.rglob(f"runs/{job.name}/unlearn-done.json"):
+            return log.parent
+        return None
     for meta in INPUT.rglob(f"scores/{job.name}/meta.json"):
         if "failed_parts" not in json.loads(meta.read_text(encoding="utf-8")):
             return meta.parent
@@ -135,8 +144,11 @@ def run_job(job) -> tuple[list[list[str]], list[str] | None]:
     out = str(SCORES / job.name)
     py = [sys.executable, "-m", "memaudit"]
     parts = ["--parts", *job.score_parts] if job.score_parts else []
+    if job.kind == "unlearn":
+        return unlearn_job(job, data, py)
+    options = json.dumps({**OPTIONS, **job.score_options})
     if job.kind == "base":
-        return [py + ["score", job.hf_spec, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts]], None
+        return [py + ["score", job.hf_spec, "--data", data, "--out", out, "--options", options, *parts]], None
     # a mitigation trains on its copy of the data; every model is scored on the raw records
     cfg = job.train_config(str(VARIANTS[(job.set, job.seed, job.data_variant)]) if job.data_variant else data)
     if TEST:
@@ -151,8 +163,47 @@ def run_job(job) -> tuple[list[list[str]], list[str] | None]:
             "('config.json', 'log.jsonl', 'done.json') if (r / f).exists()]; shutil.rmtree(r)")
     cmds = [py + ["train", str(path), "--runs", str(RUNS)]]
     if job.kind != "probe":  # a probe keeps its training log only
-        cmds.append(py + ["score", run, "--data", data, "--out", out, "--options", json.dumps(OPTIONS), *parts])
+        cmds.append(py + ["score", run, "--data", data, "--out", out, "--options", options, *parts])
     return cmds, [sys.executable, "-c", tidy]
+
+
+def keep_logs(*names: str) -> list[str]:
+    """A command that keeps these runs' logs and deletes the runs, weights and all."""
+    code = (f"import shutil, pathlib\nfor n in {names!r}:\n"
+            f"    r, d = pathlib.Path(r'{RUNS}') / n, pathlib.Path(r'{RESULTS}') / 'runs' / n\n"
+            "    if r.exists():\n"
+            "        d.mkdir(parents=True, exist_ok=True)\n"
+            "        [shutil.copy(r / f, d / f) for f in ('config.json', 'log.jsonl', 'done.json', 'unlearn-done.json')"
+            " if (r / f).exists()]\n"
+            "        shutil.rmtree(r)\n")
+    return [sys.executable, "-c", code]
+
+
+def unlearn_job(job, data: str, py: list[str]) -> tuple[list, list[str]]:
+    """Train the target, score it (the model before unlearning), then each method from it. A method is a group of
+    commands: if one fails the others still run, since they all need this target and it's gone when the job ends."""
+    cfg = job.train_config(data)
+    if TEST:
+        cfg.update(epochs=1, eval_records=10, warmup_steps=5, precision="fp32")
+    path = WORKING / "configs" / f"{job.name}.json"
+    path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    start = str(RUNS / job.name)
+    options = json.dumps({**OPTIONS, **job.score_options})
+
+    def score(name: str) -> list[list[str]]:
+        return [py + ["score", str(RUNS / name), "--data", data, "--out", str(SCORES / name), "--options", options,
+                      "--parts", *job.score_parts]] if job.scored else []
+
+    cmds: list = [py + ["train", str(path), "--runs", str(RUNS)], *score(job.name)]
+    for v in job.methods:
+        s = grid.unlearn_settings(v)
+        name, method, forget = job.method_name(v), s.pop("method"), s.pop("forget")
+        if TEST:
+            s.update(max_passes=1, eval_records=10, check_people=20)
+        cmds.append([py + ["unlearn", start, "--data", data, "--method", method, "--forget", forget, "--name", name,
+                           "--runs", str(RUNS), "--options", json.dumps(s)], *score(name), keep_logs(name)])
+    cmds.append([sys.executable, "-c", f"open(r'{start}/unlearn-done.json', 'w').write('{{}}')"])
+    return cmds, keep_logs(job.name, *map(job.method_name, job.methods))
 
 
 # %% Run the jobs, two at a time, packaging the results after each one
@@ -161,10 +212,12 @@ todo = []
 for j in jobs:
     prev = earlier(j)
     if prev is not None:
-        if j.kind != "probe":
-            shutil.copytree(prev, SCORES / j.name, dirs_exist_ok=True)
-        for log in list(INPUT.rglob(f"runs/{j.name}/log.jsonl"))[:1]:
-            shutil.copytree(log.parent, RESULTS / "runs" / j.name, dirs_exist_ok=True)
+        names = [j.name, *map(j.method_name, j.methods)]
+        for n in names:
+            for meta in list(INPUT.rglob(f"scores/{n}/meta.json"))[:1]:
+                shutil.copytree(meta.parent, SCORES / n, dirs_exist_ok=True)
+            for log in list(INPUT.rglob(f"runs/{n}/log.jsonl"))[:1]:
+                shutil.copytree(log.parent, RESULTS / "runs" / n, dirs_exist_ok=True)
         print("already done in an earlier run:", j.name)
     else:
         todo.append(j)
@@ -191,6 +244,7 @@ def package() -> None:
 
 MAX_FAILURES = 3  # more than this and something is broken for every job: stop launching new ones
 failures: dict[str, str] = {}
+method_failures: dict[str, str] = {}  # one method of an unlearn job; the job carries on
 
 
 def run_jobs(todo) -> None:
@@ -213,7 +267,16 @@ def run_jobs(todo) -> None:
         t = time.time()
         try:
             for cmd in cmds:
-                sh(*cmd, gpu=g, tag=tag)
+                if isinstance(cmd, list) and isinstance(cmd[0], list):  # a group: its failure isn't the job's
+                    try:
+                        for c in cmd:
+                            sh(*c, gpu=g, tag=tag)
+                    except RuntimeError as e:
+                        method_failures[" ".join(cmd[0][3:])[:200]] = str(e).splitlines()[-1][:300]
+                        print(f"FAILED: one method of {j.name}, carrying on with the next", flush=True)
+                    package()
+                else:
+                    sh(*cmd, gpu=g, tag=tag)
             timings[j.name] = {"minutes": round((time.time() - t) / 60, 1), "guessed": j.minutes}
         except Exception as e:  # noqa: BLE001
             with lock:
@@ -238,6 +301,9 @@ run_jobs(todo)
 if failures:
     notes.append(f"failed: {failures}")
     print("FAILED:", *failures, sep="\n  ")
+if method_failures:
+    notes.append(f"methods that failed: {method_failures}")
+    print("METHODS THAT FAILED:", method_failures)
 if skipped:
     why = "out of time" if len(failures) < MAX_FAILURES else f"stopped after {MAX_FAILURES} failures"
     notes.append(f"not run, {why}: {skipped}. Run this part again with this output attached.")

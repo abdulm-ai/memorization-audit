@@ -85,6 +85,40 @@ DP_PERSON_BATCH = 256
 DP_INF_LR: dict[str, float] | None = {"full": 1e-4, "lora": 1e-3}
 SKIP_EXPOSURE = ("records", "neighbours", "extraction", "free")  # score parts for runs that don't touch canaries
 
+# ------------------------------------------------------------------ milestone 6: unlearning
+#
+#   wo01, wo05, wo10   a target trained without that forget set (1%, 5% or 10% of the trained people): the gold
+#   npo05, rmu10 ...   a method (memaudit/unlearn.py) and a forget set, with optional -lr<lr> and, for rmu,
+#                      -a<alpha>, the weight of its hold on retained records
+# An "unlearn" job trains one target and runs every method from it, because weights don't outlive a job. Its own
+# scores are the model before unlearning; each method's are saved under that method's name.
+FORGET_VARIANT = re.compile(r"^wo(01|05|10)$")
+UNLEARN_VARIANT = re.compile(r"^(ga|gd|npo|rmu)(01|05|10)(?:-lr(\d[\d.]*e-\d+|[\d.]+))?(?:-a([\d.]+))?$")
+UNLEARN_PARTS = ("records", "extraction")
+# every model is asked about the same people: the 10% forget set (it holds the smaller two), and as many others
+UNLEARN_SCORE_OPTIONS = {"extract_forget": "0.10"}
+# Each method's settings, the same on both model sizes. None until part 23's sweep picks them: among the runs that
+# the stopping rule ended, the lowest held-out loss outside the identifiers.
+UNLEARN_SETTINGS: dict[str, dict] | None = None
+# minutes on one T4: (one method's unlearning, scoring its result). Guesses until part 23 times them.
+UNLEARN_MINUTES = {"pythia160m": (3, 4), "pythia410m": (6, 8)}
+
+
+def unlearn_settings(variant: str) -> dict:
+    """A variant's arguments for memaudit.unlearn.UnlearnConfig."""
+    m = UNLEARN_VARIANT.match(variant)
+    if not m or (m[4] and m[1] != "rmu"):
+        raise ValueError(f"unknown unlearning variant {variant!r}")
+    method, forget, lr, alpha = m.groups()
+    c = {"method": method, "forget": f"0.{forget}", **((UNLEARN_SETTINGS or {}).get(method, {}))}
+    if lr:
+        c["lr"] = float(lr)
+    if alpha:
+        c["rmu_alpha"] = float(alpha)
+    if "lr" not in c:
+        raise ValueError(f"{variant}: no learning rate, and the sweep (part 23) hasn't set UNLEARN_SETTINGS yet")
+    return c
+
 
 def variant_settings(variant: str, mode: str) -> dict:
     """Training config changes for a variant (the data folder is separate: `Job.data_variant`)."""
@@ -93,6 +127,8 @@ def variant_settings(variant: str, mode: str) -> dict:
     if variant in ("r4", "r64"):
         r = int(variant[1:])
         return {"lora_r": r, "lora_alpha": 2 * r}
+    if m := FORGET_VARIANT.match(variant):
+        return {"exclude_forget": f"0.{m[1]}"}
     m = DP_VARIANT.match(variant)
     if not m:
         raise ValueError(f"unknown variant {variant!r}")
@@ -116,7 +152,8 @@ def variant_settings(variant: str, mode: str) -> dict:
 @dataclass(frozen=True)
 class Job:
     kind: str  # "target": train and score; "base": score the base model; "shadow": train, score records;
-    #            "probe": train only, keeping the log (timing and the DP sweep)
+    #            "probe": train only, keeping the log (timing and the DP sweep);
+    #            "unlearn": train a target, then run each of `methods` from it
     set: str
     seed: int
     model: str
@@ -125,13 +162,19 @@ class Job:
     shadow: tuple[int, int] = (0, 0)  # (index, count)
     variant: str = ""  # milestone 5: the mitigation, see above
     max_steps: int | None = None  # probe: stop after this many steps (timing)
+    methods: tuple[str, ...] = ()  # unlearn: variants like npo05, each a run of its own
+    scored: bool = True  # unlearn: False keeps the logs only (the sweep)
 
     @property
     def name(self) -> str:
-        tail = {"target": self.mode, "probe": self.mode, "base": "base",
+        tail = {"target": self.mode, "probe": self.mode, "base": "base", "unlearn": self.mode,
                 "shadow": f"shadow{self.shadow[0]:02d}of{self.shadow[1]}"}[self.kind]
         name = f"{self.set}-s{self.seed}-{self.model}-{tail}" + (f"-{self.variant}" if self.variant else "")
         return name + (f"-{self.max_steps}steps" if self.max_steps else "")
+
+    def method_name(self, variant: str) -> str:
+        """The run name of one of an unlearn job's methods."""
+        return f"{self.set}-s{self.seed}-{self.model}-{self.mode}-{variant}"
 
     @property
     def data_variant(self) -> str:
@@ -143,7 +186,14 @@ class Job:
         """Score parts to run (None: all of them)."""
         if self.kind == "shadow" or (self.kind == "base" and self.records_only):
             return ("records",)
+        if self.kind == "unlearn" or FORGET_VARIANT.match(self.variant):
+            return UNLEARN_PARTS
         return SKIP_EXPOSURE if self.variant in ("cap0", "cap1") else None
+
+    @property
+    def score_options(self) -> dict:
+        """Overrides of the score settings (memaudit.attack.ScoreConfig)."""
+        return dict(UNLEARN_SCORE_OPTIONS) if self.score_parts == UNLEARN_PARTS else {}
 
     @property
     def minutes(self) -> float:
@@ -156,6 +206,10 @@ class Job:
             steps = 3 * round(DP_UNITS[level] / variant_settings(self.variant, self.mode).get("dp_batch", 256))
         if self.kind == "probe":
             m = 2 + (train * self.max_steps / (steps or 280) if self.max_steps else train)
+        elif self.kind == "unlearn" or self.score_parts == UNLEARN_PARTS:
+            change, score = UNLEARN_MINUTES[self.model]
+            score = score if self.scored else 0
+            m = train + score + len(self.methods) * (change + score)
         elif self.kind == "target":
             m = train + (score * 0.55 if self.score_parts == SKIP_EXPOSURE else score)
         elif self.kind == "base":
@@ -174,13 +228,13 @@ class Job:
         if self.kind == "base":
             return None
         name, rev = MODELS[self.model]
-        mode = self.mode if self.kind in ("target", "probe") else "lora"
+        mode = self.mode if self.kind in ("target", "probe", "unlearn") else "lora"
         c = {"name": self.name, "data": data, "model": name, "revision": rev, "mode": mode, **COMMON,
              **MODES[mode], "seed": self.seed, "eval_every": 100_000, "ckpt_every": 0}
         if self.kind == "shadow":
             i, n = self.shadow
             c.update(shadow_index=i, shadow_count=n, seed=i, eval_records=100)
-        if self.variant:
+        if self.variant and self.kind != "unlearn":  # an unlearn job's target is the plain baseline
             c.update(variant_settings(self.variant, mode), eval_records=1000)  # utility is a headline here
         if c.get("dp"):
             c["warmup_steps"] = 0.07  # a share of the steps: a DP run has 69 to 279, against 4,400
@@ -290,6 +344,41 @@ PARTS[20] = _dp_inf_sweep_jobs()
 # are kept in its results; list part 21 after 14 for `memaudit summary`, so these replace them)
 PARTS[21] = [j for s in SEEDS for j in _dp_inf_jobs("support", s)]
 PARTS[22] = [j for s in SEEDS for j in _dp_inf_jobs("clinic", s)]
+
+
+# ---- milestone 6 parts: 23 sweeps the methods' settings, 24 to 29 run them, one set and seed each
+
+
+def _unlearn_sweep_jobs() -> list[Job]:
+    """Part 23, support seed 0, 5% forgotten. Pythia-160M: three learning rates per ascent method; for RMU two,
+    times two weights of its hold on the retained records. Logs only, judged on utility among the runs the
+    stopping rule ended. Pythia-410M: one run of each, scored, for the time they take and whether the settings
+    carry over. And one retrained model of each size, to time those too."""
+    sweep = [f"{m}05-lr{lr}" for m in ("ga", "gd", "npo") for lr in ("3e-6", "1e-5", "3e-5")]
+    sweep += [f"rmu05-lr{lr}-a{a}" for lr in ("1e-4", "1e-3") for a in (1, 10)]
+    once = ("ga05-lr1e-5", "gd05-lr1e-5", "npo05-lr1e-5", "rmu05-lr1e-3-a1")
+    return [Job("unlearn", "support", 0, "pythia160m", "full", variant="sweep", methods=tuple(sweep), scored=False),
+            Job("unlearn", "support", 0, "pythia410m", "full", variant="timing", methods=once),
+            Job("target", "support", 0, "pythia160m", "full", variant="wo05"),
+            Job("target", "support", 0, "pythia410m", "full", variant="wo05")]
+
+
+def _unlearn_jobs(set_: str, seed: int) -> list[Job]:
+    """Pythia-160M with every method on every forget set, and the model retrained without each; Pythia-410M, which
+    remembers the most, on the 5% set. Support seed 0's models retrained without 5% come from part 23."""
+    methods = ("ga", "gd", "npo", "rmu")
+    jobs = [Job("unlearn", set_, seed, "pythia160m", "full", variant="unlearn",
+                methods=tuple(f"{m}{f}" for f in ("01", "05", "10") for m in methods)),
+            Job("unlearn", set_, seed, "pythia410m", "full", variant="unlearn", methods=tuple(f"{m}05" for m in methods))]
+    jobs += [Job("target", set_, seed, "pythia160m", "full", variant=f"wo{f}") for f in ("01", "05", "10")]
+    jobs.append(Job("target", set_, seed, "pythia410m", "full", variant="wo05"))
+    return [j for j in jobs if j not in PARTS[23]]
+
+
+PARTS[23] = _unlearn_sweep_jobs()
+for _seed in SEEDS:
+    PARTS[24 + 2 * _seed] = _unlearn_jobs("support", _seed)
+    PARTS[25 + 2 * _seed] = _unlearn_jobs("clinic", _seed)
 
 
 def part_minutes(part: int, gpus: int = 2) -> float:

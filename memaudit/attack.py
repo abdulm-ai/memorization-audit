@@ -37,6 +37,8 @@ class ScoreConfig:
     canaries_per_count: int | None = None  # None: every canary; a number keeps the first n per group and count
     swap_names: int = 5  # name-swap control: other names per inserted canary, of each kind
     extract_limit: int | None = None  # None: every record prompt; a number keeps a fixed random subset
+    # unlearning: only this forget set's people ("0.10" holds the smaller ones), and as many retained and held-out
+    extract_forget: str | None = None
     extract_samples: int = 16
     extract_top_k: int = 40
     extract_sample_limit: int = 2000
@@ -131,7 +133,11 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
         _write_jsonl(out / "swap.jsonl", exposure.name_swap(scorer, enc, canaries, cfg.swap_names, cfg.seed))
 
     def do_extraction():
-        prompts = extraction.record_prompts(enc, records, people, cfg.max_len)
+        chosen = records
+        if cfg.extract_forget:
+            who = _forget_sample(data_dir, cfg.extract_forget)
+            chosen = [r for r in records if r["pid"] in who]
+        prompts = extraction.record_prompts(enc, chosen, people, cfg.max_len)
         if cfg.extract_limit is not None and len(prompts) > cfg.extract_limit:
             keep = sorted(random.Random(f"extract-limit:{cfg.seed}").sample(range(len(prompts)), cfg.extract_limit))
             prompts = [prompts[i] for i in keep]
@@ -157,6 +163,17 @@ def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = Sco
     if failed:
         raise RuntimeError(f"{out.name}: parts failed: {failed}")
     return out
+
+
+def _forget_sample(data_dir: Path, key: str) -> set[str]:
+    """A forget set, and as many other trained and held-out people: the same ones for every model."""
+    splits = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
+    seed = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))["config"]["seed"]
+    forget = set(splits["forget"][key])
+    rng = random.Random(f"extract-forget:{seed}:{key}")
+    retain = sorted(set(splits["train"]) - forget)
+    return forget | set(rng.sample(retain, min(len(forget), len(retain)))) \
+        | set(rng.sample(sorted(splits["heldout"]), min(len(forget), len(splits["heldout"]))))
 
 
 def _some_canaries(canaries: list[dict], per_count: int | None) -> list[dict]:

@@ -6,6 +6,8 @@
     python -m memaudit train configs/pilot-full.json [--max-steps 200]
     python -m memaudit score runs/<name> --data data/clinic/seed0 --out scores/<name>
     python -m memaudit report scores/<name> --reference scores/base [--shadows scores/shadow-*] --out r.json
+    python -m memaudit unlearn runs/<target> --data data/clinic/seed0 --method npo --forget 0.05 --name <new run>
+    python -m memaudit forget scores/<unlearned> --before scores/<target> --retrained scores/<gold> --out r.json
 """
 
 from __future__ import annotations
@@ -69,6 +71,26 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--data", type=Path, help="the dataset, if not where it was when scored")
     r.add_argument("--out", type=Path, required=True)
 
+    u = sub.add_parser("unlearn", help="make a trained run forget some people, without retraining")
+    u.add_argument("target", help="the run to start from (a full fine-tune)")
+    u.add_argument("--data", required=True)
+    u.add_argument("--method", choices=["ga", "gd", "npo", "rmu"], required=True)
+    u.add_argument("--forget", default="0.05", help="which forget set: 0.01, 0.05 or 0.10 of the trained people")
+    u.add_argument("--name", required=True)
+    u.add_argument("--runs", type=Path, default=Path("runs"))
+    u.add_argument("--device", default="auto")
+    u.add_argument("--options", default="{}", help='JSON overrides of the settings, e.g. {"lr": 3e-5}')
+
+    f = sub.add_parser("forget", help="what is left of the forget set, against the model before and a retrained one")
+    f.add_argument("unlearned", type=Path, help="scores of the unlearned model")
+    f.add_argument("--before", type=Path, required=True, help="scores of the model it started from")
+    f.add_argument("--retrained", type=Path, required=True, help="scores of the model trained without the forget set")
+    f.add_argument("--reference", type=Path, help="scores of the base model")
+    f.add_argument("--shadows", type=Path, nargs="*", default=[])
+    f.add_argument("--data", type=Path)
+    f.add_argument("--boot", type=int, default=1000)
+    f.add_argument("--out", type=Path, required=True)
+
     m = sub.add_parser("summary", help="the grid's reports as one table: per run, and mean and SD over seeds")
     m.add_argument("dirs", type=Path, nargs="+", help="part folders, each with reports/ (and maybe reports-lira/)")
     m.add_argument("--out", type=Path, required=True)
@@ -100,6 +122,22 @@ def main(argv: list[str] | None = None) -> int:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
         print(json.dumps(res, indent=1)[:3000])
+        return 0
+    if a.cmd == "unlearn":
+        from .unlearn import UnlearnConfig, unlearn
+
+        unlearn(UnlearnConfig(name=a.name, target=a.target, data=a.data, method=a.method, forget=a.forget,
+                              device=a.device, **json.loads(a.options)), a.runs)
+        return 0
+    if a.cmd == "forget":
+        from .unlearn import forget_report
+
+        res = forget_report(a.unlearned, a.before, a.retrained, a.reference, a.shadows, a.data, a.boot)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+        for name, m in res["mia_forget"].items():
+            print(f"{name:14s} forget AUROC {m['auroc']:.3f}  TPR@1% {m['tpr@0.01']:.3f}")
+        print("wrote", a.out)
         return 0
     if a.cmd == "summary":
         from .summary import aggregate, collect, write

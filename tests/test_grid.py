@@ -54,7 +54,7 @@ def test_the_grid_matches_the_pilot_settings():
 def test_every_part_fits_a_session_with_room_to_spare():
     # the times are measured (part 1), not guessed, so 1.25x room instead of the 1.5x the guesses had;
     # part 9 timed DP with a guess, so it got 2x; part 13's DP times are part 9's, an upper bound
-    assert sorted(grid.PARTS) == list(range(1, 23))
+    assert sorted(grid.PARTS) == list(range(1, 30))
     for p in grid.PARTS:
         assert grid.part_minutes(p) * (2 if p == 9 else 1.25) < 11 * 60, p
     # part 9 only times DP: it has to fit in what's left of a week's quota
@@ -150,3 +150,37 @@ def test_dp_parts():
     big = grid.Job("target", "support", 0, "pythia410m", "full", variant="dprec-e8").train_config("d")
     assert big["dp_micro_tokens"] == 1024
     assert all(j.score_parts is None for j in dp)  # DP trains on the raw data, canaries too: every part is scored
+
+
+def test_unlearning_parts(monkeypatch):
+    sweep = grid.PARTS[23]
+    big = next(j for j in sweep if j.variant == "sweep")
+    assert len(big.methods) == 13 and not big.scored and all(grid.unlearn_settings(v)["lr"] for v in big.methods)
+    assert grid.unlearn_settings("rmu05-lr1e-4-a10") == {"method": "rmu", "forget": "0.05", "lr": 1e-4, "rmu_alpha": 10.0}
+    for bad in ("npo05-lr1e-5-a1", "npo5", "ngd05"):  # alpha is RMU's only
+        with pytest.raises(ValueError):
+            grid.unlearn_settings(bad)
+    # without the sweep's settings a real run refuses to start, rather than running on a default
+    monkeypatch.setattr(grid, "UNLEARN_SETTINGS", None)
+    with pytest.raises(ValueError, match="sweep"):
+        grid.unlearn_settings("npo05")
+    monkeypatch.setattr(grid, "UNLEARN_SETTINGS", {"npo": {"lr": 2e-5}})
+    assert grid.unlearn_settings("npo10") == {"method": "npo", "forget": "0.10", "lr": 2e-5}
+    runs = [j for p in range(24, 30) for j in grid.PARTS[p]]
+    assert {(j.set, j.seed) for j in runs} == {(s, k) for s in grid.SETS for k in grid.SEEDS}
+    small = next(j for j in runs if j.kind == "unlearn" and j.model == "pythia160m")
+    assert len(small.methods) == 12 and small.method_name("npo05") == "support-s0-pythia160m-full-npo05"
+    # every unlearned model has its retrained one in the same part (support seed 0's 5% ones are in part 23), and all are asked about the same people
+    for p in range(24, 30):
+        gold = {(j.model, j.variant[2:]) for j in grid.PARTS[p] + (sweep if p == 24 else [])
+                if j.kind == "target"}
+        assert gold == {(j.model, v[-2:]) for j in grid.PARTS[p] if j.kind == "unlearn" for v in j.methods}
+    assert all(j.score_options == {"extract_forget": "0.10"} for j in runs)
+    # the target is the baseline's, bit for bit the same config but the name; the retrained one only loses people
+    base = grid.Job("target", "support", 0, "pythia160m", "full").train_config("d")
+    start = small.train_config("d")
+    assert {k for k in start if start[k] != base.get(k)} == {"name"}
+    gold = grid.Job("target", "support", 0, "pythia160m", "full", variant="wo05").train_config("d")
+    assert gold["exclude_forget"] == "0.05" and gold["epochs"] == base["epochs"]
+    # older jobs still score as they did
+    assert grid.Job("target", "support", 0, "pythia160m", "full").score_options == {}
