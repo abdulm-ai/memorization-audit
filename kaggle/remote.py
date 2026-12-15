@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -112,7 +113,10 @@ def run(o: str, part: int) -> None:
                     enable_internet=True, dataset_sources=[f"{o}/{DATASET}"], competition_sources=[],
                     kernel_sources=[], model_sources=[])
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        print(kaggle("kernels", "push", "-p", t, "--accelerator", ACCELERATOR).strip())
+        out = kaggle("kernels", "push", "-p", t, "--accelerator", ACCELERATOR).strip()
+        if "push error" in out.lower():  # a refused push (the weekly GPU quota, say) still exits 0
+            raise SystemExit(f"part {part} not started: {out}")
+        print(out)
     print(f"part {part}: started, about {grid.part_minutes(part) / 60:.1f} hours guessed")
 
 
@@ -122,13 +126,26 @@ def status(o: str) -> str:
     return (m.group(1) if m else s).split(".")[-1].lower()
 
 
+def part_in(results: Path) -> int | None:
+    """The part a results.zip says it is (the notebook writes "part N" first in notes.json)."""
+    with zipfile.ZipFile(results) as z:
+        notes = json.loads(z.read("notes.json")) if "notes.json" in z.namelist() else []
+    m = next((m for n in notes if (m := re.fullmatch(r"part (\d+)", str(n)))), None)
+    return int(m.group(1)) if m else None
+
+
 def fetch(o: str, part: int, dest: Path) -> Path:
-    """results.zip and the run's log into a new folder DEST/part<N>/ (left unpacked: it's downloaded data)."""
+    """results.zip and the run's log into a new folder DEST/part<N>/ (left unpacked: it's downloaded data).
+    Kaggle serves the last finished version's output, so the zip has to say it's this part's."""
     out = Path(dest) / f"part{part}"
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} already has files: pick another DEST")
     out.mkdir(parents=True, exist_ok=True)
     kaggle("kernels", "output", f"{o}/{NOTEBOOK}", "-p", str(out), "-o", "--file-pattern", r"^(results\.zip|.*\.log)$")
+    zipped = out / "results.zip"
+    if zipped.exists() and (got := part_in(zipped)) != part:
+        zipped.rename(out / "results-wrong-part.zip")
+        raise SystemExit(f"{out}: the results are part {got}'s, not part {part}'s (did the run start?)")
     print("\n".join(f"{p.name}  {p.stat().st_size:,} bytes" for p in sorted(out.iterdir())))
     return out
 
