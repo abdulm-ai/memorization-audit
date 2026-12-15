@@ -102,6 +102,17 @@ UNLEARN_SCORE_OPTIONS = {"extract_forget": "0.10"}
 UNLEARN_SETTINGS: dict[str, dict] | None = None
 # minutes on one T4: (one method's unlearning, scoring its result). Guesses until part 23 times them.
 UNLEARN_MINUTES = {"pythia160m": (3, 4), "pythia410m": (6, 8)}
+# milestone 7: the models of this forget set also get memaudit/challenge.py (other wordings, rounding, relearning),
+# in the same job, because the weights are deleted after it. Minutes per model: guesses until part 23 times them.
+CHALLENGE_FORGET = "05"
+CHALLENGE_MINUTES = {"pythia160m": 7, "pythia410m": 14}
+
+
+def challenged(variant: str) -> bool:
+    """Whether a retrained (wo05) or unlearned (npo05...) model gets the challenges."""
+    m = FORGET_VARIANT.match(variant)
+    u = UNLEARN_VARIANT.match(variant)
+    return (m[1] if m else u[2] if u else "") == CHALLENGE_FORGET
 
 
 def unlearn_settings(variant: str) -> dict:
@@ -210,6 +221,9 @@ class Job:
             change, score = UNLEARN_MINUTES[self.model]
             score = score if self.scored else 0
             m = train + score + len(self.methods) * (change + score)
+            if self.scored:  # the starting model is challenged too
+                n = sum(map(challenged, self.methods)) + 1 if self.methods else challenged(self.variant)
+                m += n * CHALLENGE_MINUTES[self.model]
         elif self.kind == "target":
             m = train + (score * 0.55 if self.score_parts == SKIP_EXPOSURE else score)
         elif self.kind == "base":

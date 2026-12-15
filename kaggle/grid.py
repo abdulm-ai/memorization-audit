@@ -1,7 +1,7 @@
 # %% [markdown]
 # # memorization-audit: the grid
 #
-# Milestones 4 to 6 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
+# Milestones 4 to 7 on a Kaggle GPU (T4 x2, both GPUs used). The grid is split into parts, one session each
 # (`memaudit/grid.py` lists them): 1 to 8 are the baselines, 9 times DP-SGD, 10 to 12
 # are the mitigations that don't need DP, 13 times the batched DP step, then sweeps DP's settings, 14 to 19
 # train and score the DP models, one set and seed each, 20 sweeps the learning rate for epsilon infinity, and
@@ -164,7 +164,16 @@ def run_job(job) -> tuple[list[list[str]], list[str] | None]:
     cmds = [py + ["train", str(path), "--runs", str(RUNS)]]
     if job.kind != "probe":  # a probe keeps its training log only
         cmds.append(py + ["score", run, "--data", data, "--out", out, "--options", options, *parts])
+        if grid.challenged(job.variant):
+            cmds.append(challenge(job.name, data, py))
     return cmds, [sys.executable, "-c", tidy]
+
+
+def challenge(name: str, data: str, py: list[str]) -> list[str]:
+    """Milestone 7's checks on one model: other wordings, rounded weights, relearning."""
+    return py + ["challenge", str(RUNS / name), "--data", data, "--forget", f"0.{grid.CHALLENGE_FORGET}",
+                 "--out", str(SCORES / name), "--options", json.dumps({k: v for k, v in OPTIONS.items()
+                                                                       if k != "extract_limit"})]
 
 
 def keep_logs(*names: str) -> list[str]:
@@ -195,13 +204,16 @@ def unlearn_job(job, data: str, py: list[str]) -> tuple[list, list[str]]:
                       "--parts", *job.score_parts]] if job.scored else []
 
     cmds: list = [py + ["train", str(path), "--runs", str(RUNS)], *score(job.name)]
+    if job.scored:
+        cmds.append(challenge(job.name, data, py))
     for v in job.methods:
         s = grid.unlearn_settings(v)
         name, method, forget = job.method_name(v), s.pop("method"), s.pop("forget")
         if TEST:
             s.update(max_passes=1, eval_records=10, check_people=20)
         cmds.append([py + ["unlearn", start, "--data", data, "--method", method, "--forget", forget, "--name", name,
-                           "--runs", str(RUNS), "--options", json.dumps(s)], *score(name), keep_logs(name)])
+                           "--runs", str(RUNS), "--options", json.dumps(s)], *score(name),
+                     *([challenge(name, data, py)] if job.scored and grid.challenged(v) else []), keep_logs(name)])
     cmds.append([sys.executable, "-c", f"open(r'{start}/unlearn-done.json', 'w').write('{{}}')"])
     return cmds, keep_logs(job.name, *map(job.method_name, job.methods))
 

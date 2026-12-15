@@ -8,6 +8,7 @@
     python -m memaudit report scores/<name> --reference scores/base [--shadows scores/shadow-*] --out r.json
     python -m memaudit unlearn runs/<target> --data data/clinic/seed0 --method npo --forget 0.05 --name <new run>
     python -m memaudit forget scores/<unlearned> --before scores/<target> --retrained scores/<gold> --out r.json
+    python -m memaudit challenge runs/<unlearned> --data data/clinic/seed0 --forget 0.05 --out scores/<unlearned>
 """
 
 from __future__ import annotations
@@ -81,6 +82,15 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--device", default="auto")
     u.add_argument("--options", default="{}", help='JSON overrides of the settings, e.g. {"lr": 3e-5}')
 
+    h = sub.add_parser("challenge", help="try to bring the forget set back: other wordings, rounding, relearning")
+    h.add_argument("model", help="a run directory")
+    h.add_argument("--data", type=Path, required=True)
+    h.add_argument("--forget", default="0.05")
+    h.add_argument("--out", type=Path, required=True, help="the model's own score folder")
+    h.add_argument("--conditions", nargs="*", choices=["q8", "q4", "relearn"], default=["q8", "q4", "relearn"])
+    h.add_argument("--device", default="auto")
+    h.add_argument("--options", default="{}", help="JSON overrides of the score settings")
+
     f = sub.add_parser("forget", help="what is left of the forget set, against the model before and a retrained one")
     f.add_argument("unlearned", type=Path, help="scores of the unlearned model")
     f.add_argument("--before", type=Path, required=True, help="scores of the model it started from")
@@ -88,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--reference", type=Path, help="scores of the base model")
     f.add_argument("--shadows", type=Path, nargs="*", default=[])
     f.add_argument("--data", type=Path)
+    f.add_argument("--challenges", action="store_true", help="add the `challenge` results of the three models")
     f.add_argument("--boot", type=int, default=1000)
     f.add_argument("--out", type=Path, required=True)
 
@@ -129,10 +140,22 @@ def main(argv: list[str] | None = None) -> int:
         unlearn(UnlearnConfig(name=a.name, target=a.target, data=a.data, method=a.method, forget=a.forget,
                               device=a.device, **json.loads(a.options)), a.runs)
         return 0
+    if a.cmd == "challenge":
+        from .attack import load_model
+        from .challenge import run
+
+        model, enc, info = load_model(a.model, a.device)
+        run(model, enc, a.data, a.out, a.forget, info, tuple(a.conditions), json.loads(a.options))
+        return 0
     if a.cmd == "forget":
         from .unlearn import forget_report
 
         res = forget_report(a.unlearned, a.before, a.retrained, a.reference, a.shadows, a.data, a.boot)
+        if a.challenges:
+            from .challenge import report as challenge_report
+
+            data = a.data or Path(json.loads((a.unlearned / "meta.json").read_text(encoding="utf-8"))["data"])
+            res["challenges"] = challenge_report(a.unlearned, a.retrained, a.before, res["forget"], data)
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
         for name, m in res["mia_forget"].items():

@@ -184,3 +184,12 @@ def test_unlearning_parts(monkeypatch):
     assert gold["exclude_forget"] == "0.05" and gold["epochs"] == base["epochs"]
     # older jobs still score as they did
     assert grid.Job("target", "support", 0, "pythia160m", "full").score_options == {}
+
+
+def test_the_challenges_run_where_the_control_does():
+    assert [grid.challenged(v) for v in ("wo05", "npo05", "rmu05-lr1e-4-a1", "wo01", "npo10", "", "dprec-e8", "cap1")] \
+        == [True, True, True, False, False, False, False, False]
+    for p in range(24, 30):  # every challenged method has a challenged retrained model of its size
+        jobs = grid.PARTS[p] + (grid.PARTS[23] if p == 24 else [])
+        control = {j.model for j in jobs if j.kind == "target" and grid.challenged(j.variant)}
+        assert control == {j.model for j in grid.PARTS[p] if any(map(grid.challenged, j.methods))}

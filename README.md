@@ -307,6 +307,14 @@ What this shows:
 - membership for the people who weren't forgotten, since removing some can expose others (Carlini et al., 2022);
 - held-out loss outside the identifiers, before and after.
 
+### Is it gone, or only hidden?
+
+`python -m memaudit challenge` tries to bring the forgotten people back. Each check also runs on the retrained model, which never had them, so only the difference between the two counts.
+
+- **Other wordings.** The same identifiers asked for in another field format, as a sentence, as a question and in French. Every other attack prompts with the record's own text, which is the text that was unlearned.
+- **Rounded weights.** The linear layers rounded to 8 and 4 bits, one scale per 128 weights. Zhang et al. (2025) found that rounding can undo unlearning, because the weights have moved so little that old and new round to the same value.
+- **Relearning** (Hu et al., 2025). Three passes over the records of half the forgotten people, then the attacks on the other half. If people who weren't shown come back, they were never gone.
+
 ## Run it
 
 ```bash

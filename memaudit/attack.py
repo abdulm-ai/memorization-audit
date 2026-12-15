@@ -84,12 +84,13 @@ def load_model(spec: str, device: str = "auto"):
 
 
 def score(model, enc: Encoder, data_dir: Path, out: Path, cfg: ScoreConfig = ScoreConfig(),
-          info: dict | None = None, quiet: bool = False) -> Path:
+          info: dict | None = None, quiet: bool = False, keep: set[str] | None = None) -> Path:
+    """Run the score parts and save their raw outputs. `keep` limits the records to these people."""
     from .score import Scorer
 
     data_dir, out = Path(data_dir), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    records = mia.load_jsonl(data_dir / "records.jsonl")
+    records = [r for r in mia.load_jsonl(data_dir / "records.jsonl") if keep is None or r["pid"] in keep]
     people = {p["pid"]: p for p in mia.load_jsonl(data_dir / "people.jsonl")}
     canaries = mia.load_jsonl(data_dir / "canaries.jsonl")
     scorer = Scorer(model, enc, tokens_per_batch=cfg.tokens_per_batch, gen_batch=cfg.gen_batch)
