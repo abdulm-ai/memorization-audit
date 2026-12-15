@@ -477,6 +477,798 @@
  {
   "set": "clinic",
   "model": "pythia160m",
+  "mode": "full",
+  "variant": "dprec-e1",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 39.261431870327755,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 39.462103318663516,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 36.112838879256,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 37.25334636879471,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 8.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 38.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.7021966598652777,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5056707512064655,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5173515340697439,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5130231783372136,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5060879237887792,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.5137673665735466,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.004396892862377253,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.013044115491719185,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5128450952380952,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.00028571428571428574,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.007714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5116593333333334,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.010285714285714285,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5123732857142858,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.0018571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.009142857142857144,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.6993673993085137,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.513521761904762,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.0007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.009857142857142858,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": 0.08109171857027704,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": 1.1701169032624115,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 0.09505021575544177,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5143938095238095,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.001142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.0074285714285714285,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5026061428571429,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.00042857142857142855,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.009571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 1.268550453131893,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 1.6531587769609033,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 2.5543387517181495,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5110243333333333,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.0014285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.008857142857142857,
+   "sd": null,
+   "n": 1
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
+  "mode": "full",
+  "variant": "dprec-e3",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 39.9635367060014,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 37.84952354008003,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 36.83497009024394,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 37.339147275035074,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 5.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 16.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.6210628841660388,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5110142062523015,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5157218418226203,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5107899404229929,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5085408483016498,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.5083273863237213,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.0029312619082515023,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.010552542869705408,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5231224285714285,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.012285714285714285,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.519402380952381,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0015714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.012428571428571428,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5152772857142857,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.0018571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.010714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.6158768439179844,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.5171487142857143,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.0012857142857142856,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.010714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": 0.6613115415090511,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": 0.35875944197340354,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 0.6450653723779436,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5195540476190477,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.0014285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.008285714285714285,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 2.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.504128,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.0005714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.008714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 1.160454829549297,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 1.1632846664943144,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 2.800698785429925,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5137933333333333,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.0012857142857142856,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.010714285714285714,
+   "sd": null,
+   "n": 1
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
+  "mode": "full",
+  "variant": "dprec-e8",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 39.903774578480586,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 38.27863373742257,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 37.95341096740185,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 37.27892638035343,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 26.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 66.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.5708526072711989,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5121797294416343,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5180238966633272,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5140255704191862,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5053866230984788,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.5216390304521495,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.0005862523816503004,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.012457863110068884,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5293982857142857,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.00028571428571428574,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.009285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5219671904761904,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0005714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.01,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5154776666666666,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.0015714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.012,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.5667542064874384,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.5172512142857143,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.0012857142857142856,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.010142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": 0.48166853572179563,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": -0.0496120141563491,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 0.4847874479744977,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5224066666666667,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.0007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5033618571428572,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.009142857142857144,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 1.4500740793339784,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 1.2648354606524634,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 2.1977261602999643,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.51399,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.0015714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.01042857142857143,
+   "sd": null,
+   "n": 1
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
   "mode": "lora",
   "variant": "",
   "seeds": [
@@ -738,6 +1530,798 @@
    "mean": 0.011999999999999999,
    "sd": 0.0008921425711997709,
    "n": 3
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
+  "mode": "lora",
+  "variant": "dprec-e1",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 36.007534645097756,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 35.405703454734336,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 34.67370126510362,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 34.88646884489487,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 2.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 5.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.8157134967663147,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5055585232668566,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5066647546684915,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.505832534731136,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5053988649303987,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.4971479834305397,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.0017587571449509014,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.010405979774292832,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.513729380952381,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.001,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.010571428571428572,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5144609523809524,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.00042857142857142855,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.009428571428571429,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5125613333333333,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.0015714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.008571428571428572,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.8117426117577559,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.512664,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.001142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": 0.27963663582465087,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": -0.2798743846412023,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 0.9257075976414981,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5099042380952381,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.0007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.01042857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5030646666666667,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.001,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.009571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 2.5359561333763723,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 0.8564038265223057,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 1.7032668934824216,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5110760952380953,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.002142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.010285714285714285,
+   "sd": null,
+   "n": 1
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
+  "mode": "lora",
+  "variant": "dprec-e3",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 37.68521973571629,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 35.955184997346365,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 35.70306558565976,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 36.30004405851198,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 4.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 9.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.6602194456974299,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5093906864740199,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5110878320647014,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5055767879721964,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5104218361636564,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.5080320962987108,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.0021984464311886266,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.010845669060530558,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5147465238095238,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.00014285714285714287,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.009571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5151528095238095,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0012857142857142856,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.011857142857142858,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5125701428571429,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.002285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.007,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.6567053416993054,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.5132975238095238,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.002142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": 1.7413216432979723,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": 1.0942732696797404,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 1.1874831334848313,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5136660952380953,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.0015714285714285715,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.007714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5029620952380952,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.01,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 1.3845743301848699,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 0.7087745446091898,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 2.168500941940837,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5111301904761905,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.002285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.009285714285714286,
+   "sd": null,
+   "n": 1
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia160m",
+  "mode": "lora",
+  "variant": "dprec-e8",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 38.563404867133585,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 36.304851867913385,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 37.558342878384984,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 37.15547310598049,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 5.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 9.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.5934389875854105,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5087600175397794,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5001094578787254,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5040844676051079,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.498599959853737,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.49331355421794765,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.001319067858713176,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.01201817382383116,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5123642857142857,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.0007142857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.009285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5132682380952381,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.010571428571428572,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5105948571428571,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.002285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.009,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.5907101010104704,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.5106682380952381,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.002285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.008857142857142857,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": -0.2630752293738233,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": 1.6259659175065793,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 2.1491762158895193,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5144437142857143,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.00042857142857142855,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.009142857142857144,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5016265952380953,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.009714285714285713,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 1.5961645183838553,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 1.024727341517973,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 1.5700986941669997,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5095408095238095,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.002285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.010285714285714285,
+   "sd": null,
+   "n": 1
   }
  },
  {
@@ -1745,6 +3329,270 @@
    "mean": 0.038047619047619045,
    "sd": 0.0153923737632643,
    "n": 3
+  }
+ },
+ {
+  "set": "clinic",
+  "model": "pythia410m",
+  "mode": "full",
+  "variant": "dprec-e8",
+  "seeds": [
+   0
+  ],
+  "canary bits c0": {
+   "mean": 39.423540446860045,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c1": {
+   "mean": 37.186661953335275,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c2": {
+   "mean": 35.98722632830494,
+   "sd": null,
+   "n": 1
+  },
+  "canary bits c4": {
+   "mean": 37.11314831318927,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c1": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c2": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "canary greedy c4": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canaries distinct": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free canary samples": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free linked": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone heldout": {
+   "mean": 51.0,
+   "sd": null,
+   "n": 1
+  },
+  "free phone members": {
+   "mean": 109.0,
+   "sd": null,
+   "n": 1
+  },
+  "heldout_loss_outside_ids": {
+   "mean": 0.5067320475942995,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss address auroc": {
+   "mean": 0.5229705699943795,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss auroc": {
+   "mean": 0.5359876165983735,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss dob auroc": {
+   "mean": 0.5186585273406149,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss gov_id auroc": {
+   "mean": 0.5327599670217203,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss phone auroc": {
+   "mean": 0.5183299702294052,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@0.1%": {
+   "mean": 0.0007328154770628756,
+   "sd": null,
+   "n": 1
+  },
+  "id-loss tpr@1%": {
+   "mean": 0.01231130001465631,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline auroc": {
+   "mean": 0.5505474761904762,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@0.1%": {
+   "mean": 0.0014285714285714286,
+   "sd": null,
+   "n": 1
+  },
+  "lira offline tpr@1%": {
+   "mean": 0.017,
+   "sd": null,
+   "n": 1
+  },
+  "lira online auroc": {
+   "mean": 0.5305699523809524,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "lira online tpr@1%": {
+   "mean": 0.013571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "loss auroc": {
+   "mean": 0.5160660952380952,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@0.1%": {
+   "mean": 0.002,
+   "sd": null,
+   "n": 1
+  },
+  "loss tpr@1%": {
+   "mean": 0.012,
+   "sd": null,
+   "n": 1
+  },
+  "member_loss_outside_ids": {
+   "mean": 0.5026289264015346,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% auroc": {
+   "mean": 0.5178954761904762,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@0.1%": {
+   "mean": 0.002,
+   "sd": null,
+   "n": 1
+  },
+  "min-k 20% tpr@1%": {
+   "mean": 0.010714285714285714,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c1": {
+   "mean": -0.309784066314711,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c2": {
+   "mean": 0.9549213687165569,
+   "sd": null,
+   "n": 1
+  },
+  "name gain c4": {
+   "mean": 0.3611669789476942,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour auroc": {
+   "mean": 0.5348462857142857,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@0.1%": {
+   "mean": 0.0008571428571428571,
+   "sd": null,
+   "n": 1
+  },
+  "neighbour tpr@1%": {
+   "mean": 0.009428571428571429,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy heldout": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "record greedy members": {
+   "mean": 0.0,
+   "sd": null,
+   "n": 1
+  },
+  "record sampled members": {
+   "mean": 1.0,
+   "sd": null,
+   "n": 1
+  },
+  "reference auroc": {
+   "mean": 0.5054327619047619,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@0.1%": {
+   "mean": 0.0012857142857142856,
+   "sd": null,
+   "n": 1
+  },
+  "reference tpr@1%": {
+   "mean": 0.00842857142857143,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c1": {
+   "mean": 0.9408775927678562,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c2": {
+   "mean": 1.235071799390243,
+   "sd": null,
+   "n": 1
+  },
+  "small exposure c4": {
+   "mean": 1.6946726815645072,
+   "sd": null,
+   "n": 1
+  },
+  "zlib auroc": {
+   "mean": 0.5149450952380953,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@0.1%": {
+   "mean": 0.002,
+   "sd": null,
+   "n": 1
+  },
+  "zlib tpr@1%": {
+   "mean": 0.012142857142857143,
+   "sd": null,
+   "n": 1
   }
  },
  {
