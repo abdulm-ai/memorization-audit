@@ -297,7 +297,7 @@ What this shows:
 | `npo` | Negative preference optimisation (Zhang et al., 2024) plus training on the other records. Its pull on a record fades as the record is forgotten |
 | `rmu` | Pushes one layer's activations on the forgotten records towards a random direction, and holds them still on the others (Li et al., 2024) |
 
-**One stopping rule for all four.** When to stop decides most of the outcome: too early and the people are still there, too late and the model is damaged. Every method stops at the first check where the loss attack can't tell the forgotten people from a fixed sample of held-out people (AUROC at or under 0.5). A team without a retrained model could use the same rule. It's necessary, not sufficient: damage everything equally and it passes too. So the report always puts the cost in held-out loss next to it. The held-out people used for stopping are left out of the report.
+**One stopping rule for all four.** When to stop decides most of the outcome: too early and the people are still there, too late and the model is damaged. Every method stops at the first check where the loss attack can't tell the forgotten people from a fixed sample of held-out people (AUROC at or under 0.5). Checks are about an eighth of a pass apart, and gradient ascent can wreck a model in that many steps, so the run then goes back to the check before and repeats the steps one at a time, to stop where the rule was first met. A team without a retrained model could use the same rule. It's necessary, not sufficient: damage everything equally and it passes too. So the report always puts the cost in held-out loss next to it. The held-out people used for stopping are left out of the report.
 
 **What the report measures:**
 

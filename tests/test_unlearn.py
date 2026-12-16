@@ -117,6 +117,25 @@ def test_it_is_deterministic(world):
     assert all(torch.equal(a[k], b[k]) for k in a)
 
 
+@pytest.mark.parametrize("method", ["ga", "npo"])
+def test_checking_rarely_ends_at_the_same_step(world, method):
+    """A check that passes the rule steps too late sends the run back, to end where checking every step would."""
+    root, _, target, _ = world
+    out, done = {}, {}
+    for every in (1, 7):
+        run = ul.unlearn(config(world, method, name=f"{method}-every-{every}", check_every=every), root / "runs",
+                         model=load(target), encoder=ENC, quiet=True)
+        out[every], done[every] = load(run).state_dict(), json.loads((run / "done.json").read_text())
+    # the rare checks can miss a dip between two of them, so they never end earlier
+    assert done[1]["stopped_by_rule"] and done[7]["stopped_by_rule"]
+    assert done[1]["overshot"] is None and done[7]["steps"] >= done[1]["steps"]
+    if over := done[7]["overshot"]:
+        assert over["step"] % 7 == 0 and over["step"] - 7 < done[7]["steps"] <= over["step"]
+    if (done[1]["steps"] - 1) // 7 == (done[7]["steps"] - 1) // 7:
+        assert done[1]["steps"] == done[7]["steps"]
+        assert all(torch.equal(out[1][k], out[7][k]) for k in out[1])
+
+
 def test_refuses_a_target_that_never_saw_them(world):
     root, _, _, gold = world
     with pytest.raises(ValueError, match="saw the forget set"):

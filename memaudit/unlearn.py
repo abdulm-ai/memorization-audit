@@ -14,7 +14,8 @@ Four methods, all starting from the same fine-tuned target:
 When to stop decides everything for these methods: too early and the people are still there, too late and the
 model is damaged. So every method stops by the same rule, one that a team without a retrained model could use:
 at the first check where the loss attack can't tell the forget set from a fixed sample of held-out people
-(AUROC at or under 0.5). The methods are then compared at equal forgetting by that one measure, and the report
+(AUROC at or under 0.5). Checks are some steps apart and ascent can ruin a model within those steps, so when one
+ends the run, the run goes back to the check before and repeats the steps one at a time. The methods are then compared at equal forgetting by that one measure, and the report
 asks what it missed. Those calibration people are left out of the report's non-members.
 
 The gold standard is a model retrained without the forget set (TrainConfig.exclude_forget), and an unlearned
@@ -55,7 +56,7 @@ class UnlearnConfig:
     batch_size: int = 16
     warmup_steps: int = 5
     max_passes: float = 10.0  # over the forget set; a run that gets here without stopping says so
-    check_every: int = 5
+    check_every: int | None = None  # steps; None: an eighth of a pass, and at least 5
     check_people: int = 300  # at most, from the forget set; and the number of held-out calibration people
     check_records: int = 2  # at most, per person
     max_grad_norm: float = 1.0
@@ -155,6 +156,31 @@ class RMU:
 # ----------------------------------------------------------------------- loop
 
 
+class Snapshot:
+    """The run at one check, in the CPU's memory, to go back to."""
+
+    def __init__(self, step: int, params: list[torch.nn.Parameter], *stateful):
+        self.step, self.params, self.stateful = step, params, stateful
+        self.values = [p.detach().to("cpu", copy=True) for p in params]
+        self.states = [self._copy(s.state_dict()) for s in stateful]
+
+    @classmethod
+    def _copy(cls, x):
+        if torch.is_tensor(x):
+            return x.detach().to("cpu", copy=True)
+        if isinstance(x, dict):
+            return {k: cls._copy(v) for k, v in x.items()}
+        return [cls._copy(v) for v in x] if isinstance(x, list) else x
+
+    def restore(self) -> int:
+        with torch.no_grad():
+            for p, v in zip(self.params, self.values):
+                p.copy_(v)
+        for s, state in zip(self.stateful, self.states):
+            s.load_state_dict(state)
+        return self.step
+
+
 def _split_examples(data: Path, enc: Encoder, forget: set[str], max_len: int) -> tuple[list[list[int]], list[list[int]]]:
     """Training examples as token ids: the forget people's, and everything else (canaries included)."""
     out: tuple[list, list] = ([], [])
@@ -201,6 +227,7 @@ def unlearn(cfg: UnlearnConfig, runs_dir: Path = Path("runs"), model=None, encod
     log = Logger(run / "log.jsonl")
     spe = -(-len(f_ex) // cfg.batch_size)
     total = max(1, round(cfg.max_passes * spe))
+    every = cfg.check_every or max(5, spe // 8)
 
     def forget_batch(step: int) -> list[int]:
         e, b = divmod(step, spe)
@@ -246,10 +273,12 @@ def unlearn(cfg: UnlearnConfig, runs_dir: Path = Path("runs"), model=None, encod
 
     state = check(scorer)
     log(event="start", step=0, method=cfg.method, forget_people=len(forget), forget_examples=len(f_ex),
-        calibration_people=len(calib), steps_per_pass=spe, max_steps=total,
+        calibration_people=len(calib), steps_per_pass=spe, max_steps=total, check_every=every,
         trainable_params=sum(p.numel() for p in params), **state)
     log(event="eval", step=0, **evaluator(model))
     step, active, stopped, bad = 0, 0.0, state["auroc"] <= 0.5, 0
+    back = Snapshot(0, params, opt, sched, scaler) if every > 1 else None
+    overshot = None  # the check that first passed the rule, if the run went back from it
     while step < total and not stopped:
         t0 = time.perf_counter()
         model.train()
@@ -271,17 +300,28 @@ def unlearn(cfg: UnlearnConfig, runs_dir: Path = Path("runs"), model=None, encod
         if device.type == "cuda":
             torch.cuda.synchronize()
         active += time.perf_counter() - t0
-        if step % cfg.check_every == 0 or step == total:
+        if overshot or step % every == 0 or step == total:
             state = check(scorer)
             log(event="check", step=step, passes=round(step / spe, 3), loss=round(float(loss.detach()), 5), **state)
             if not quiet:
                 print(f"{cfg.name}: step {step}/{total}  AUROC {state['auroc']:.3f}  forget loss "
                       f"{state['loss_forget']:.3f}, calibration {state['loss_calibration']:.3f}", flush=True)
             stopped = state["auroc"] <= 0.5
+            if overshot or back is None:
+                continue
+            if stopped and step - back.step > 1:
+                overshot, stopped = {"step": step, **state}, False
+                step = back.restore()
+                log(event="back", step=step, overshot=overshot)
+                if not quiet:
+                    print(f"{cfg.name}: back to step {step}, checking every step", flush=True)
+            elif not stopped:
+                back = Snapshot(step, params, opt, sched, scaler)
+    back = None
     log(event="eval", step=step, **evaluator(model))
     model.eval().requires_grad_(True).save_pretrained(run / "final")
     done = {"steps": step, "passes": round(step / spe, 3), "stopped_by_rule": stopped,
-            "active_seconds": round(active, 1), "non_finite_steps": bad, **state}
+            "active_seconds": round(active, 1), "non_finite_steps": bad, "overshot": overshot, **state}
     (run / "done.json").write_text(json.dumps(done, indent=2) + "\n", encoding="utf-8")
     log(event="done", **done)
     return run

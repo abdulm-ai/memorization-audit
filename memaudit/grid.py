@@ -101,7 +101,7 @@ UNLEARN_SCORE_OPTIONS = {"extract_forget": "0.10"}
 # the stopping rule ended, the lowest held-out loss outside the identifiers.
 UNLEARN_SETTINGS: dict[str, dict] | None = None
 # minutes on one T4: (one method's unlearning, scoring its result). Guesses until part 23 times them.
-UNLEARN_MINUTES = {"pythia160m": (3, 4), "pythia410m": (6, 8)}
+UNLEARN_MINUTES = {"pythia160m": (4, 4), "pythia410m": (9, 8)}
 # milestone 7: the models of this forget set also get memaudit/challenge.py (other wordings, rounding, relearning),
 # in the same job, because the weights are deleted after it. Minutes per model: guesses until part 23 times them.
 CHALLENGE_FORGET = "05"
