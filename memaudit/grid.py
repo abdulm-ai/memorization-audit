@@ -365,12 +365,14 @@ PARTS[22] = [j for s in SEEDS for j in _dp_inf_jobs("clinic", s)]
 
 def _unlearn_sweep_jobs() -> list[Job]:
     """Part 23, support seed 0, 5% forgotten. Pythia-160M: three learning rates per ascent method; for RMU two,
-    times two weights of its hold on the retained records. Logs only, judged on utility among the runs the
+    times two weights of its hold on the retained records. The ranges come from a 300-person run on CPU: ascent
+    wrecked the model within 20 steps at 1e-5, and so did RMU with a hold weight of 1. Logs only, judged on utility among the runs the
     stopping rule ended. Pythia-410M: one run of each, scored, for the time they take and whether the settings
     carry over. And one retrained model of each size, to time those too."""
-    sweep = [f"{m}05-lr{lr}" for m in ("ga", "gd", "npo") for lr in ("3e-6", "1e-5", "3e-5")]
-    sweep += [f"rmu05-lr{lr}-a{a}" for lr in ("1e-4", "1e-3") for a in (1, 10)]
-    once = ("ga05-lr1e-5", "gd05-lr1e-5", "npo05-lr1e-5", "rmu05-lr1e-3-a1")
+    sweep = [f"{m}05-lr{lr}" for m in ("ga", "gd") for lr in ("1e-6", "3e-6", "1e-5")]
+    sweep += [f"npo05-lr{lr}" for lr in ("3e-6", "1e-5", "3e-5")]
+    sweep += [f"rmu05-lr{lr}-a{a}" for lr in ("1e-4", "1e-3") for a in (10, 100)]
+    once = ("ga05-lr3e-6", "gd05-lr3e-6", "npo05-lr1e-5", "rmu05-lr1e-3-a10")
     return [Job("unlearn", "support", 0, "pythia160m", "full", variant="sweep", methods=tuple(sweep), scored=False),
             Job("unlearn", "support", 0, "pythia410m", "full", variant="timing", methods=once),
             Job("target", "support", 0, "pythia160m", "full", variant="wo05"),
