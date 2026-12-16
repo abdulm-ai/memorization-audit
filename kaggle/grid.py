@@ -41,7 +41,10 @@ OPTIONS = {"neighbours": 2, "exposure_samples": 100, "enumerate": False, "canari
            "extract_limit": 100, "extract_samples": 2, "extract_sample_limit": 20, "free_samples": 8,
            "free_tokens": 40, "swap_names": 2, "tokens_per_batch": 2048} if TEST else {}
 if TEST:
-    # on CPU: the two small models, a few steps each, two shadows
+    # on CPU: the two small models, a few steps each, two shadows. Part 23 scores unlearned models only at 410M, so
+    # that job runs on the small model instead
+    grid.PARTS[PART] = [dataclasses.replace(j, model="pythia160m") if j.variant == "timing" else j
+                        for j in grid.PARTS[PART]]
     grid.PARTS[PART] = [j for j in grid.PARTS[PART] if j.model in ("pythia160m", "smollm135m")
                         and not (j.kind == "shadow" and j.shadow[0] >= 2)]
     grid.PARTS[PART] = [grid.Job(j.kind, j.set, j.seed, j.model, j.mode, j.records_only, (j.shadow[0], 2))
@@ -49,7 +52,7 @@ if TEST:
     # unlearning: a target and two of its methods
     grid.PARTS[PART] = [dataclasses.replace(j, methods=j.methods[:1] + j.methods[-1:]) for j in grid.PARTS[PART]]
     if PART >= 9:  # one of each kind
-        grid.PARTS[PART] = grid.PARTS[PART][:3] + grid.PARTS[PART][-1:]
+        grid.PARTS[PART] = list(dict.fromkeys(grid.PARTS[PART][:3] + grid.PARTS[PART][-1:]))
     if os.environ.get("NOTEBOOK_ONLY"):  # a slow CPU: just these jobs (comma-separated name endings)
         grid.PARTS[PART] = [j for j in grid.PARTS[PART] if j.name.endswith(tuple(os.environ["NOTEBOOK_ONLY"].split(",")))]
 # timing probes first (their numbers matter even if the session stops early), then longest first, so the two
