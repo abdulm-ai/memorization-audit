@@ -1,0 +1,89 @@
+{
+  "data": "/kaggle/working/memorization-audit/data/support/seed0",
+  "data_sha256": {
+    "people.jsonl": "6c6f108e51117d4af6cb437332c498f0408a58da8d0a3788afa0d1c1916caae2",
+    "records.jsonl": "c7da14545c19735d1fb667435b102c5dcd304c8fc658bab83b95c8dfa934daec",
+    "canaries.jsonl": "82a384a780a89dc6c2f0ee9d6acb45f5b9ea13fbaa922f8a0318b059ce8bacf2",
+    "train.jsonl": "59c29fd5b6e4612ace6eba1719acb8b10f7c8c0393bb4de4411d4a58a3535657",
+    "splits.json": "a87401a116fd3faa34b8e752366b95baed10d5c70850f769ea547f271448b61f",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  },
+  "score_config": {
+    "parts": [
+      "records",
+      "extraction"
+    ],
+    "neighbours": 4,
+    "exposure_samples": 2000,
+    "enumerate_refs": 20,
+    "enumerate": true,
+    "canaries_per_count": null,
+    "swap_names": 5,
+    "extract_limit": null,
+    "extract_forget": null,
+    "extract_samples": 0,
+    "extract_top_k": 40,
+    "extract_sample_limit": 2000,
+    "free_samples": 4000,
+    "free_tokens": 160,
+    "max_len": 256,
+    "seed": 0,
+    "tokens_per_batch": 8192,
+    "gen_batch": 64
+  },
+  "seconds": {
+    "records": 29.1,
+    "extraction": 75.5
+  },
+  "fp32_fallbacks": {
+    "logprobs": 0,
+    "generate": 0
+  },
+  "run": "support-s0-pythia410m-full-timing",
+  "config": {
+    "hash": "faccf8d0c1cd8c04",
+    "name": "support-s0-pythia410m-full-timing",
+    "data": "/kaggle/working/memorization-audit/data/support/seed0",
+    "model": "EleutherAI/pythia-410m",
+    "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+    "mode": "full",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.0,
+    "lora_targets": "all-linear",
+    "epochs": 3,
+    "batch_size": 16,
+    "lr": 5e-05,
+    "weight_decay": 0.0,
+    "warmup_steps": 100,
+    "max_grad_norm": 1.0,
+    "max_len": 256,
+    "length_bucketing": true,
+    "precision": "fp16",
+    "seed": 0,
+    "exclude_forget": null,
+    "include_canaries": true,
+    "shadow_index": null,
+    "shadow_count": 0,
+    "dp": null,
+    "dp_epsilon": null,
+    "dp_delta": null,
+    "dp_clip": 1.0,
+    "dp_batch": 256,
+    "dp_micro_tokens": 2048,
+    "eval_every": 100000,
+    "eval_records": 300,
+    "ckpt_every": 0,
+    "log_every": 25,
+    "threads": null,
+    "device": "auto",
+    "max_steps": null
+  },
+  "trained": true,
+  "challenge": {
+    "kind": "relearn",
+    "forget": "0.05",
+    "shown": 175,
+    "hidden": 175
+  }
+}

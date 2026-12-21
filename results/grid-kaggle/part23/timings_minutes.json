@@ -1,0 +1,21 @@
+{
+  "support-s0-pythia160m-full-sweep": {
+    "minutes": 102.1,
+    "guessed": 67.43
+  },
+  "support-s0-pythia410m-full-wo05": {
+    "minutes": 56.2,
+    "guessed": 52.58
+  },
+  "support-s0-pythia410m-full-timing": {
+    "minutes": 169.8,
+    "guessed": 188.98000000000002
+  },
+  "support-s0-pythia160m-full-wo05": {
+    "minutes": 27.3,
+    "guessed": 22.330000000000002
+  },
+  "reports": {
+    "minutes": 0.4
+  }
+}
