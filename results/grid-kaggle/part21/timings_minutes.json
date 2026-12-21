@@ -1,0 +1,41 @@
+{
+  "support-s0-pythia410m-full-dprec-inf": {
+    "minutes": 91.6,
+    "guessed": 106.97000000000001
+  },
+  "support-s1-pythia410m-full-dprec-inf": {
+    "minutes": 97.4,
+    "guessed": 106.97000000000001
+  },
+  "support-s0-pythia160m-full-dprec-inf": {
+    "minutes": 45.8,
+    "guessed": 49.06
+  },
+  "support-s2-pythia410m-full-dprec-inf": {
+    "minutes": 93.2,
+    "guessed": 106.97000000000001
+  },
+  "support-s1-pythia160m-full-dprec-inf": {
+    "minutes": 45.6,
+    "guessed": 49.06
+  },
+  "support-s2-pythia160m-full-dprec-inf": {
+    "minutes": 45.5,
+    "guessed": 49.06
+  },
+  "support-s0-pythia160m-lora-dprec-inf": {
+    "minutes": 47.3,
+    "guessed": 47.660000000000004
+  },
+  "support-s1-pythia160m-lora-dprec-inf": {
+    "minutes": 45.2,
+    "guessed": 47.660000000000004
+  },
+  "support-s2-pythia160m-lora-dprec-inf": {
+    "minutes": 48.1,
+    "guessed": 47.660000000000004
+  },
+  "reports": {
+    "minutes": 2.4
+  }
+}
