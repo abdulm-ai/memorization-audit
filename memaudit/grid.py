@@ -97,15 +97,23 @@ UNLEARN_VARIANT = re.compile(r"^(ga|gd|npo|rmu)(01|05|10)(?:-lr(\d[\d.]*e-\d+|[\
 UNLEARN_PARTS = ("records", "extraction")
 # every model is asked about the same people: the 10% forget set (it holds the smaller two), and as many others
 UNLEARN_SCORE_OPTIONS = {"extract_forget": "0.10"}
-# Each method's settings, the same on both model sizes. None until part 23's sweep picks them: among the runs that
-# the stopping rule ended, the lowest held-out loss outside the identifiers.
-UNLEARN_SETTINGS: dict[str, dict] | None = None
-# minutes on one T4: (one method's unlearning, scoring its result). Guesses until part 23 times them.
-UNLEARN_MINUTES = {"pythia160m": (4, 4), "pythia410m": (9, 8)}
+# Each method's settings, the same on both model sizes, from part 23's sweep (Pythia-160M, support seed 0, 5%):
+# among the runs that the stopping rule ended, the lowest held-out loss outside the identifiers. Every run there
+# was ended by the rule but RMU at lr 1e-3 and hold 100. Gradient difference at 1e-6 and 3e-6 tied (0.5158 and
+# 0.5160); 3e-6 took 154 steps against 411, and on Pythia-410M it already needed 261 of the 660 allowed, so 1e-6
+# would likely hit the cap there. Gradient ascent wrecks the model at every lr tried (held-out 0.47 to 2.9 or more).
+UNLEARN_SETTINGS: dict[str, dict] | None = {
+    "ga": {"lr": 1e-6},
+    "gd": {"lr": 3e-6},
+    "npo": {"lr": 1e-5},
+    "rmu": {"lr": 1e-4, "rmu_alpha": 10.0},
+}
+# minutes on one T4: (one method's unlearning, scoring its result), as part 23 timed them on the 5% set.
+UNLEARN_MINUTES = {"pythia160m": (7, 4.5), "pythia410m": (12, 9.5)}
 # milestone 7: the models of this forget set also get memaudit/challenge.py (other wordings, rounding, relearning),
-# in the same job, because the weights are deleted after it. Minutes per model: guesses until part 23 times them.
+# in the same job, because the weights are deleted after it. Minutes per model, as part 23 timed them.
 CHALLENGE_FORGET = "05"
-CHALLENGE_MINUTES = {"pythia160m": 7, "pythia410m": 14}
+CHALLENGE_MINUTES = {"pythia160m": 4, "pythia410m": 8.5}
 
 
 def challenged(variant: str) -> bool:
