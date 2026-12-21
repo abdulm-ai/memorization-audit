@@ -1,0 +1,33 @@
+{
+  "clinic-s2-pythia160m-full-dprec-e1": {
+    "minutes": 42.1,
+    "guessed": 44.6
+  },
+  "clinic-s2-pythia160m-full-dprec-e3": {
+    "minutes": 42.0,
+    "guessed": 44.6
+  },
+  "clinic-s2-pythia410m-full-dprec-e8": {
+    "minutes": 84.3,
+    "guessed": 97.24545454545455
+  },
+  "clinic-s2-pythia160m-lora-dprec-e1": {
+    "minutes": 41.1,
+    "guessed": 43.32727272727273
+  },
+  "clinic-s2-pythia160m-full-dprec-e8": {
+    "minutes": 41.9,
+    "guessed": 44.6
+  },
+  "clinic-s2-pythia160m-lora-dprec-e3": {
+    "minutes": 40.8,
+    "guessed": 43.32727272727273
+  },
+  "clinic-s2-pythia160m-lora-dprec-e8": {
+    "minutes": 42.2,
+    "guessed": 43.32727272727273
+  },
+  "reports": {
+    "minutes": 1.8
+  }
+}
