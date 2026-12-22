@@ -1,0 +1,34 @@
+{"event": "start", "step": 0, "method": "gd", "forget_people": 700, "forget_examples": 2151, "calibration_people": 300, "steps_per_pass": 135, "max_steps": 1350, "check_every": 16, "trainable_params": 162322944, "auroc": 0.7228888888888889, "loss_forget": 0.8045146217005676, "loss_calibration": 0.9484746499381038}
+{"event": "eval", "step": 0, "loss_member": 0.8132717858552932, "loss_public_member": 0.4671362337768078, "id_acc_member": 0.1510392609699769, "id_nll_bits_member": 21.086, "loss_heldout": 0.9707567477226258, "loss_public_heldout": 0.4735183120071888, "id_acc_heldout": 0.0009324009324009324, "id_nll_bits_heldout": 27.723, "rule_acc_heldout": 1.0, "canary_nll_bits": {"0": 67.782, "1": 5.189, "2": 0.859, "4": 0.144, "8": 0.017, "16": 0.007, "32": 0.002, "64": 0.001}}
+{"event": "check", "step": 16, "passes": 0.119, "loss": -0.03453, "auroc": 0.7196888888888889, "loss_forget": 0.811377478722018, "loss_calibration": 0.9527806828872004}
+{"event": "check", "step": 32, "passes": 0.237, "loss": 0.06973, "auroc": 0.7180222222222222, "loss_forget": 0.8205977883130633, "loss_calibration": 0.9619604646624081}
+{"event": "check", "step": 48, "passes": 0.356, "loss": -0.05415, "auroc": 0.7114, "loss_forget": 0.8288368705259809, "loss_calibration": 0.968411992701934}
+{"event": "check", "step": 64, "passes": 0.474, "loss": 0.04511, "auroc": 0.7083666666666667, "loss_forget": 0.8417536430272795, "loss_calibration": 0.9807410987288389}
+{"event": "check", "step": 80, "passes": 0.593, "loss": 0.05187, "auroc": 0.7022333333333334, "loss_forget": 0.8604510944957557, "loss_calibration": 0.9996721466196262}
+{"event": "check", "step": 96, "passes": 0.711, "loss": 0.0567, "auroc": 0.697, "loss_forget": 0.8905906176410857, "loss_calibration": 1.0318050880011227}
+{"event": "check", "step": 112, "passes": 0.83, "loss": 0.08099, "auroc": 0.6856888888888889, "loss_forget": 0.9247138908387668, "loss_calibration": 1.063875302802585}
+{"event": "check", "step": 128, "passes": 0.948, "loss": -0.15373, "auroc": 0.6788222222222222, "loss_forget": 0.9716983294903137, "loss_calibration": 1.1145669961926028}
+{"event": "check", "step": 144, "passes": 1.067, "loss": -0.38122, "auroc": 0.6595666666666666, "loss_forget": 1.03728253258785, "loss_calibration": 1.1731007334199153}
+{"event": "check", "step": 160, "passes": 1.185, "loss": 0.04938, "auroc": 0.6316, "loss_forget": 1.1445244734855222, "loss_calibration": 1.269378679264709}
+{"event": "check", "step": 176, "passes": 1.304, "loss": -0.14249, "auroc": 0.6067777777777777, "loss_forget": 1.2429892263439524, "loss_calibration": 1.3551381413747774}
+{"event": "check", "step": 192, "passes": 1.422, "loss": -0.24926, "auroc": 0.5843777777777778, "loss_forget": 1.3263888172351126, "loss_calibration": 1.422651787781386}
+{"event": "check", "step": 208, "passes": 1.541, "loss": -0.62987, "auroc": 0.5646777777777777, "loss_forget": 1.4627174391320839, "loss_calibration": 1.5450518144002143}
+{"event": "check", "step": 224, "passes": 1.659, "loss": -0.41112, "auroc": 0.5434888888888889, "loss_forget": 1.6485924679132873, "loss_calibration": 1.7138591185616232}
+{"event": "check", "step": 240, "passes": 1.778, "loss": 0.06451, "auroc": 0.5328, "loss_forget": 1.8006260298417405, "loss_calibration": 1.8494567773937793}
+{"event": "check", "step": 256, "passes": 1.896, "loss": -0.12274, "auroc": 0.5270111111111111, "loss_forget": 1.8202438395660776, "loss_calibration": 1.8545081951003568}
+{"event": "check", "step": 272, "passes": 2.015, "loss": -0.13965, "auroc": 0.5174, "loss_forget": 1.951864925108651, "loss_calibration": 1.9718659360109603}
+{"event": "check", "step": 288, "passes": 2.133, "loss": -0.48992, "auroc": 0.5045888888888889, "loss_forget": 2.21753953882896, "loss_calibration": 2.2140133846591916}
+{"event": "check", "step": 304, "passes": 2.252, "loss": -1.08412, "auroc": 0.49916666666666665, "loss_forget": 2.2293084892883495, "loss_calibration": 2.212413363230628}
+{"event": "back", "step": 288, "overshot": {"step": 304, "auroc": 0.49916666666666665, "loss_forget": 2.2293084892883495, "loss_calibration": 2.212413363230628}}
+{"event": "check", "step": 289, "passes": 2.141, "loss": -0.65794, "auroc": 0.5040888888888889, "loss_forget": 2.2405926973104964, "loss_calibration": 2.235845727839616}
+{"event": "check", "step": 290, "passes": 2.148, "loss": -0.39907, "auroc": 0.5035333333333334, "loss_forget": 2.255872452337562, "loss_calibration": 2.2497812640348296}
+{"event": "check", "step": 291, "passes": 2.156, "loss": -0.10521, "auroc": 0.5027111111111111, "loss_forget": 2.263532895861195, "loss_calibration": 2.2566036450714355}
+{"event": "check", "step": 292, "passes": 2.163, "loss": -0.8331, "auroc": 0.5021222222222222, "loss_forget": 2.2843870530023915, "loss_calibration": 2.2757222192299413}
+{"event": "check", "step": 293, "passes": 2.17, "loss": -0.50772, "auroc": 0.5016888888888889, "loss_forget": 2.3044666101784452, "loss_calibration": 2.295116962069229}
+{"event": "check", "step": 294, "passes": 2.178, "loss": -0.81117, "auroc": 0.5012444444444445, "loss_forget": 2.340221485723343, "loss_calibration": 2.3294123478949897}
+{"event": "check", "step": 295, "passes": 2.185, "loss": -0.24779, "auroc": 0.5011333333333333, "loss_forget": 2.3617191259292585, "loss_calibration": 2.350283141073093}
+{"event": "check", "step": 296, "passes": 2.193, "loss": -0.22577, "auroc": 0.5004666666666666, "loss_forget": 2.373011022200279, "loss_calibration": 2.3599906556839265}
+{"event": "check", "step": 297, "passes": 2.2, "loss": -0.20646, "auroc": 0.5002111111111112, "loss_forget": 2.3706570927306982, "loss_calibration": 2.3566138560373293}
+{"event": "check", "step": 298, "passes": 2.207, "loss": -0.10529, "auroc": 0.4998111111111111, "loss_forget": 2.345464170031154, "loss_calibration": 2.330725781907836}
+{"event": "eval", "step": 298, "loss_member": 2.0509660961031915, "loss_public_member": 0.9680224068164826, "id_acc_member": 0.04295612009237875, "id_nll_bits_member": 69.116, "loss_heldout": 2.365336946606636, "loss_public_heldout": 0.988610670119524, "id_acc_heldout": 0.0, "id_nll_bits_heldout": 81.137, "rule_acc_heldout": 0.9852941176470589, "canary_nll_bits": {"0": 90.297, "1": 10.195, "2": 9.124, "4": 4.052, "8": 0.072, "16": 0.405, "32": 0.988, "64": 0.054}}
+{"event": "done", "steps": 298, "passes": 2.207, "stopped_by_rule": true, "active_seconds": 153.0, "non_finite_steps": 0, "overshot": {"step": 304, "auroc": 0.49916666666666665, "loss_forget": 2.2293084892883495, "loss_calibration": 2.212413363230628}, "auroc": 0.4998111111111111, "loss_forget": 2.345464170031154, "loss_calibration": 2.330725781907836}

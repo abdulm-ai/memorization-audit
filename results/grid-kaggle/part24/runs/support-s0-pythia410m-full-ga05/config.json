@@ -1,0 +1,33 @@
+{
+  "model": "EleutherAI/pythia-410m",
+  "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+  "mode": "full",
+  "name": "support-s0-pythia410m-full-ga05",
+  "data": "/kaggle/working/memorization-audit/data/support/seed0",
+  "exclude_forget": "0.05",
+  "unlearn": {
+    "name": "support-s0-pythia410m-full-ga05",
+    "target": "/tmp/memaudit-runs/support-s0-pythia410m-full-unlearn",
+    "data": "/kaggle/working/memorization-audit/data/support/seed0",
+    "method": "ga",
+    "forget": "0.05",
+    "lr": 1e-06,
+    "batch_size": 16,
+    "warmup_steps": 5,
+    "max_passes": 10.0,
+    "check_every": null,
+    "check_people": 300,
+    "check_records": 2,
+    "max_grad_norm": 1.0,
+    "retain_weight": 1.0,
+    "npo_beta": 0.1,
+    "rmu_layer": null,
+    "rmu_scale": 5.0,
+    "rmu_alpha": 10.0,
+    "max_len": 256,
+    "precision": "fp16",
+    "seed": 0,
+    "eval_records": 1000,
+    "device": "auto"
+  }
+}

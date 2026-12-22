@@ -1,0 +1,21 @@
+{
+  "support-s0-pythia410m-full-unlearn": {
+    "minutes": 160.3,
+    "guessed": 180.18000000000004
+  },
+  "support-s0-pythia160m-full-unlearn": {
+    "minutes": 162.9,
+    "guessed": 188.98000000000002
+  },
+  "support-s0-pythia160m-full-wo01": {
+    "minutes": 23.7,
+    "guessed": 15.180000000000001
+  },
+  "support-s0-pythia160m-full-wo10": {
+    "minutes": 22.1,
+    "guessed": 15.180000000000001
+  },
+  "reports": {
+    "minutes": 0.4
+  }
+}
