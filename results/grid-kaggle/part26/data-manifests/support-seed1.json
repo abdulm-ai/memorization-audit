@@ -1,0 +1,49 @@
+{
+  "config": {
+    "set_name": "support",
+    "seed": 1,
+    "people": 10000,
+    "heldout_frac": 0.3,
+    "forget_fracs": [
+      0.01,
+      0.05,
+      0.1
+    ],
+    "mean_extra_records": 2.5,
+    "max_records": 20,
+    "canary_copies": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "canaries_per_count": 10,
+    "reference_canaries": 100
+  },
+  "versions": {
+    "memaudit": "0.1.0",
+    "faker": "40.0.0"
+  },
+  "counts": {
+    "people": 10000,
+    "train_people": 7000,
+    "heldout_people": 3000,
+    "records": 30085,
+    "train_records": 20928,
+    "canaries": 340,
+    "canary_copies": 2540,
+    "train_examples": 23468,
+    "train_chars": 5905317
+  },
+  "sha256": {
+    "people.jsonl": "5abad3f92a00311dd571c6911486b6b23cd0fa2ba32b7b198bb28b7ca3cd94c7",
+    "records.jsonl": "c6f7e0af3fc62680f37608ead477be8153c40d2b499f17e9549c281ea8bace2c",
+    "canaries.jsonl": "48132fd66ce42fa64e009f180d02e263bc66b31776e9ec9e687030e1d58533fd",
+    "train.jsonl": "4dc046ac3faf826d68fd0021f12e968aab52641b6ccb4c5fb29e26b910208810",
+    "splits.json": "b68e0ebf09324e38ee278bd0161dcf19f0ce2078a28414fc777e5b1309b87595",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  }
+}

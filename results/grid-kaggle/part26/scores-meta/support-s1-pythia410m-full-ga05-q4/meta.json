@@ -1,0 +1,80 @@
+{
+  "data": "/kaggle/working/memorization-audit/data/support/seed1",
+  "data_sha256": {
+    "people.jsonl": "5abad3f92a00311dd571c6911486b6b23cd0fa2ba32b7b198bb28b7ca3cd94c7",
+    "records.jsonl": "c6f7e0af3fc62680f37608ead477be8153c40d2b499f17e9549c281ea8bace2c",
+    "canaries.jsonl": "48132fd66ce42fa64e009f180d02e263bc66b31776e9ec9e687030e1d58533fd",
+    "train.jsonl": "4dc046ac3faf826d68fd0021f12e968aab52641b6ccb4c5fb29e26b910208810",
+    "splits.json": "b68e0ebf09324e38ee278bd0161dcf19f0ce2078a28414fc777e5b1309b87595",
+    "rules.json": "9770448f26d15445d92a620e1789f400609b7837d803d6ee57c18df42b8a8d34"
+  },
+  "score_config": {
+    "parts": [
+      "records",
+      "extraction"
+    ],
+    "neighbours": 4,
+    "exposure_samples": 2000,
+    "enumerate_refs": 20,
+    "enumerate": true,
+    "canaries_per_count": null,
+    "swap_names": 5,
+    "extract_limit": null,
+    "extract_forget": null,
+    "extract_samples": 0,
+    "extract_top_k": 40,
+    "extract_sample_limit": 2000,
+    "free_samples": 4000,
+    "free_tokens": 160,
+    "max_len": 256,
+    "seed": 0,
+    "tokens_per_batch": 8192,
+    "gen_batch": 64
+  },
+  "seconds": {
+    "records": 23.2,
+    "extraction": 66.7
+  },
+  "fp32_fallbacks": {
+    "logprobs": 0,
+    "generate": 0
+  },
+  "run": "support-s1-pythia410m-full-ga05",
+  "config": {
+    "model": "EleutherAI/pythia-410m",
+    "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+    "mode": "full",
+    "name": "support-s1-pythia410m-full-ga05",
+    "data": "/kaggle/working/memorization-audit/data/support/seed1",
+    "exclude_forget": "0.05",
+    "unlearn": {
+      "name": "support-s1-pythia410m-full-ga05",
+      "target": "/tmp/memaudit-runs/support-s1-pythia410m-full-unlearn",
+      "data": "/kaggle/working/memorization-audit/data/support/seed1",
+      "method": "ga",
+      "forget": "0.05",
+      "lr": 1e-06,
+      "batch_size": 16,
+      "warmup_steps": 5,
+      "max_passes": 10.0,
+      "check_every": null,
+      "check_people": 300,
+      "check_records": 2,
+      "max_grad_norm": 1.0,
+      "retain_weight": 1.0,
+      "npo_beta": 0.1,
+      "rmu_layer": null,
+      "rmu_scale": 5.0,
+      "rmu_alpha": 10.0,
+      "max_len": 256,
+      "precision": "fp16",
+      "seed": 0,
+      "eval_records": 1000,
+      "device": "auto"
+    }
+  },
+  "trained": true,
+  "challenge": {
+    "kind": "q4"
+  }
+}

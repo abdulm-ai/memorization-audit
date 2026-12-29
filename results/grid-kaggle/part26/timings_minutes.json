@@ -1,0 +1,29 @@
+{
+  "support-s1-pythia410m-full-unlearn": {
+    "minutes": 148.7,
+    "guessed": 180.18000000000004
+  },
+  "support-s1-pythia160m-full-unlearn": {
+    "minutes": 158.1,
+    "guessed": 188.98000000000002
+  },
+  "support-s1-pythia160m-full-wo05": {
+    "minutes": 26.7,
+    "guessed": 19.580000000000002
+  },
+  "support-s1-pythia410m-full-wo05": {
+    "minutes": 53.1,
+    "guessed": 48.18
+  },
+  "support-s1-pythia160m-full-wo01": {
+    "minutes": 23.8,
+    "guessed": 15.180000000000001
+  },
+  "support-s1-pythia160m-full-wo10": {
+    "minutes": 22.3,
+    "guessed": 15.180000000000001
+  },
+  "reports": {
+    "minutes": 0.8
+  }
+}
