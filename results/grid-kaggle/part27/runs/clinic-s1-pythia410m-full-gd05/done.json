@@ -1,0 +1,16 @@
+{
+  "steps": 217,
+  "passes": 3.288,
+  "stopped_by_rule": true,
+  "active_seconds": 227.3,
+  "non_finite_steps": 0,
+  "overshot": {
+    "step": 224,
+    "auroc": 0.48112222222222223,
+    "loss_forget": 1.4476855684808179,
+    "loss_calibration": 1.3998660280219393
+  },
+  "auroc": 0.49804444444444446,
+  "loss_forget": 1.3751920134192015,
+  "loss_calibration": 1.3558429394891702
+}

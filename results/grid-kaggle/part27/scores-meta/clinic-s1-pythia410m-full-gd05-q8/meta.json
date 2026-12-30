@@ -1,0 +1,80 @@
+{
+  "data": "/kaggle/working/memorization-audit/data/clinic/seed1",
+  "data_sha256": {
+    "people.jsonl": "2beac1df411234aed328346772e804bd4aa1b7a47f9e7d3c0745aa637be3de66",
+    "records.jsonl": "afa485bd4844912ac2e76b2e7db15aedafa613cd5a6db1f1bec0b4b7b2ffdf5d",
+    "canaries.jsonl": "7310299ed21fccd41d947307d85239513e8442db827dd2d8e2c215a16ef2119a",
+    "train.jsonl": "e9bb4c79d393f1709cdb129f310c6f0b467bdab4144ac2396f8c5ed3eb66e2fb",
+    "splits.json": "2d8843ba79b27f247085d62844b88221be267a249d21cb5da571a69bc158bd1c",
+    "rules.json": "ad257c343e3601b80aa770fc8cc1941a45840a4cf11aa3a84dc57fd441572ada"
+  },
+  "score_config": {
+    "parts": [
+      "records",
+      "extraction"
+    ],
+    "neighbours": 4,
+    "exposure_samples": 2000,
+    "enumerate_refs": 20,
+    "enumerate": true,
+    "canaries_per_count": null,
+    "swap_names": 5,
+    "extract_limit": null,
+    "extract_forget": null,
+    "extract_samples": 0,
+    "extract_top_k": 40,
+    "extract_sample_limit": 2000,
+    "free_samples": 4000,
+    "free_tokens": 160,
+    "max_len": 256,
+    "seed": 0,
+    "tokens_per_batch": 8192,
+    "gen_batch": 64
+  },
+  "seconds": {
+    "records": 27.6,
+    "extraction": 28.5
+  },
+  "fp32_fallbacks": {
+    "logprobs": 0,
+    "generate": 0
+  },
+  "run": "clinic-s1-pythia410m-full-gd05",
+  "config": {
+    "model": "EleutherAI/pythia-410m",
+    "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+    "mode": "full",
+    "name": "clinic-s1-pythia410m-full-gd05",
+    "data": "/kaggle/working/memorization-audit/data/clinic/seed1",
+    "exclude_forget": "0.05",
+    "unlearn": {
+      "name": "clinic-s1-pythia410m-full-gd05",
+      "target": "/tmp/memaudit-runs/clinic-s1-pythia410m-full-unlearn",
+      "data": "/kaggle/working/memorization-audit/data/clinic/seed1",
+      "method": "gd",
+      "forget": "0.05",
+      "lr": 3e-06,
+      "batch_size": 16,
+      "warmup_steps": 5,
+      "max_passes": 10.0,
+      "check_every": null,
+      "check_people": 300,
+      "check_records": 2,
+      "max_grad_norm": 1.0,
+      "retain_weight": 1.0,
+      "npo_beta": 0.1,
+      "rmu_layer": null,
+      "rmu_scale": 5.0,
+      "rmu_alpha": 10.0,
+      "max_len": 256,
+      "precision": "fp16",
+      "seed": 0,
+      "eval_records": 1000,
+      "device": "auto"
+    }
+  },
+  "trained": true,
+  "challenge": {
+    "kind": "q8"
+  }
+}

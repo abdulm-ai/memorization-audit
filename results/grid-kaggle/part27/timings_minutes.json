@@ -1,0 +1,29 @@
+{
+  "clinic-s1-pythia410m-full-unlearn": {
+    "minutes": 139.9,
+    "guessed": 163.8
+  },
+  "clinic-s1-pythia160m-full-unlearn": {
+    "minutes": 140.8,
+    "guessed": 171.8
+  },
+  "clinic-s1-pythia160m-full-wo05": {
+    "minutes": 25.1,
+    "guessed": 17.8
+  },
+  "clinic-s1-pythia160m-full-wo01": {
+    "minutes": 23.0,
+    "guessed": 13.8
+  },
+  "clinic-s1-pythia410m-full-wo05": {
+    "minutes": 53.0,
+    "guessed": 43.8
+  },
+  "clinic-s1-pythia160m-full-wo10": {
+    "minutes": 21.2,
+    "guessed": 13.8
+  },
+  "reports": {
+    "minutes": 0.8
+  }
+}
