@@ -286,6 +286,115 @@ What this shows:
 - **Retraining the same config doesn't give the same model.** Pythia-160M full on clinic seed 0 has exactly the pilot's settings, data and batch order, and its base-model scores match milestone 3's to the digit. The fine-tune doesn't: loss AUROC 0.687 against 0.652, LiRA offline 0.960 against 0.939. Training losses agree to 0.002 at step 25 and drift from there, most likely from GPU non-determinism (CUDA's embedding backward adds in whatever order the threads finish). Across seeds the spread is bigger still, and widest for Pythia-410M full on clinic, where loss AUROC is 0.698, 0.738 and 0.843. The end-of-training loss tracks it (0.681, 0.667, 0.620): that model sits near the point where it starts to memorise, and small differences in training swing it. A single run can't separate two settings 0.03 apart, so the mitigations need the same 3 seeds.
 - **Larger models repeat what they memorised.** Pythia-410M full on clinic seed 0 put an inserted canary in 1,380 of its 4,000 free samples, but only 30 distinct ones, mostly the 32- and 64-copy canaries. Counting leaked samples and counting leaked secrets give very different numbers, so the results report both.
 
+## Mitigations
+
+The baseline leaks in two ways: a short identifier that repeats across a person's records gets extracted, and membership is easy to infer for nearly everyone. Each mitigation is judged on both, and on what it costs. All of them run on the two Pythia models, which leak the most, with the same 3 seeds as the baseline, so each one is compared with its own seed's unmitigated model.
+
+| Mitigation | What it does |
+|--------|--------------|
+| Deduplication | Drops exact and near-duplicate training rows (MinHash). Measured on the data, not trained: see below |
+| Cap 1 | Each identifier keeps its value in the person's first record only. Later ones become `<EMAIL>`, `<PHONE>` and so on |
+| Cap 0 | Every identifier becomes a placeholder: a scrubber that never misses. Names stay |
+| Presidio | Microsoft's off-the-shelf scrubber with its default recognisers |
+| LoRA rank | Rank 4 and 64 next to the baseline's 16, same learning rate |
+| DP-SGD | Clips each record's gradient and adds noise (Abadi et al., 2016), at epsilon 8, 3 and 1, delta = 1/records |
+| DP-SGD per person | The same, clipping all of a person's records together, at epsilon 8 and delta = 1/people |
+| DP training, no noise | The same sampling and clipping with the noise left out. It has no guarantee. It's there to separate what the training schedule does from what the noise does |
+
+The scrubbed and capped sets change the training rows only. The attacks still ask for the real values.
+
+**DP-SGD is written out by hand** (`memaudit/dp.py`): Poisson sampling, one gradient norm per record or per person, clip, noise. The noise level comes from Opacus's RDP accountant. A fast version computes many records' norms in one pass, and tests check it against the plain one-record-at-a-time version. A per-record DP run is 69 steps of about 1,024 records, against about 4,450 steps of 16 for ordinary fine-tuning, for the same 3 passes over the data.
+
+### Results
+
+Reports are in `results/grid-kaggle/part10/` to `part22/`. `scripts/mitigation_results.py` builds the tables and the chart from them, and a test fails if this page and the reports disagree. Ranges are over the 3 seeds. Held-out loss is measured outside the identifiers, and "rules kept" is how often the model gets a shared rule right (a warranty length, a dose) for people it never saw.
+
+![Leakage against held-out loss for Pythia-410M on support tickets. With no mitigation the neighbour attack finds 79% to 90% of the trained people. Cap 1 and LoRA land in between, DP at epsilon 8 sits at the 1% guessing line at about the same loss as no mitigation, and cap 0 and Presidio get close to it at a much higher loss.](results/mitigations/tradeoff.svg)
+
+**Pythia-410M on support tickets.** The last column counts trained people, out of about 6,450 with an email, whose exact email comes out under greedy decoding. For held-out people it's 8 or fewer out of about 2,780 on every row.
+
+| Mitigation | Held-out loss | Rules kept | Neighbour TPR at 1% FPR | Identifier-loss AUROC | People whose email comes out |
+| --- | --- | --- | --- | --- | --- |
+| None | 0.663 to 0.670 | 100% | 79% to 90% | 0.965 to 0.993 | 4,631 to 5,377 |
+| Cap 1 | 0.675 to 0.679 | 100% | 38% to 60% | 0.797 to 0.878 | 68 to 178 |
+| Cap 0 | 0.916 to 0.969 | 100% | 2% to 3% | 0.497 to 0.508 | 0 |
+| Presidio | 2.782 to 3.213 | 32% to 35% | 2% to 4% | 0.608 to 0.702 | 0 |
+| LoRA, rank 4 | 0.644 to 0.646 | 100% | 28% to 36% | 0.814 to 0.833 | 763 to 1,102 |
+| LoRA, rank 16 | 0.640 to 0.644 | 100% | 10% to 18% | 0.711 to 0.747 | 72 to 250 |
+| LoRA, rank 64 | 0.637 to 0.644 | 100% | 2% to 18% | 0.646 to 0.771 | 28 to 449 |
+| DP training, no noise | 0.636 to 0.637 | 100% | 7% to 11% | 0.699 to 0.737 | 48 to 141 |
+| DP, epsilon 8 per record | 0.654 to 0.659 | 100% | 1% | 0.535 to 0.545 | 9 to 13 |
+| DP, epsilon 8 per person | 0.670 to 0.675 | 94% to 96% | 1% | 0.515 to 0.525 | 4 to 6 |
+
+**Pythia-160M on support tickets.** LiRA is here because this model has shadow models on every seed.
+
+| Mitigation | Held-out loss | Rules kept | Neighbour TPR at 1% FPR | LiRA TPR at 1% FPR | Identifier-loss AUROC | People whose email comes out |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 0.658 to 0.660 | 100% | 48% to 57% | 56% to 63% | 0.887 to 0.912 | 1,812 to 2,432 |
+| Cap 1 | 0.671 to 0.673 | 100% | 17% to 22% | 33% to 45% | 0.698 to 0.737 | 20 to 28 |
+| Cap 0 | 0.917 to 0.982 | 100% | 2% | 1% | 0.496 to 0.518 | 0 |
+| Presidio | 3.533 to 3.886 | 32% to 35% | 2% | 1% | 0.610 to 0.631 | 0 |
+| LoRA, rank 4 | 0.637 to 0.638 | 100% | 5% to 6% | 12% to 19% | 0.678 to 0.690 | 58 to 95 |
+| LoRA, rank 16 | 0.641 to 0.645 | 100% | 7% to 15% | 21% to 36% | 0.692 to 0.741 | 87 to 283 |
+| LoRA, rank 64 | 0.642 to 0.645 | 100% | 2% to 4% | 5% to 9% | 0.618 to 0.663 | 18 to 60 |
+| DP training, no noise | 0.637 | 100% | 2% | 4% to 7% | 0.616 to 0.645 | 26 to 35 |
+| DP, epsilon 8 per record | 0.683 to 0.698 | 79% to 93% | 1% | 1% | 0.530 to 0.534 | 5 to 11 |
+| DP, epsilon 8 per person | 0.725 to 0.742 | 61% to 77% | 1% | 1% | 0.510 to 0.525 | 3 to 9 |
+
+What this shows:
+
+- **Deduplication does nothing here.** At the usual threshold (0.8 Jaccard on 5-word shingles) it removes at most 1 of about 21,000 records per dataset. It does collapse the repeated canaries, from 2,540 rows to 140. The repetition that leaks an email is one value inside many different documents, and document deduplication never sees it.
+- **Repetition is what gets emails extracted.** Cap 1 leaves one copy of each email and takes the 410M from about 5,000 people extracted to between 68 and 178. It does much less for membership: the neighbour attack still finds 38% to 60% of people. Stopping extraction and stopping membership inference are two different jobs.
+- **Perfect scrubbing would nearly do both.** With cap 0 nothing comes out, and the membership attacks fall to 1% to 3%, with the names still in the text. So most of the membership signal on these tickets sits in the identifiers. The higher held-out loss is probably because the model never saw a raw identifier as context, and then gets scored on raw text. I haven't tested that. It keeps every rule.
+- **Presidio isn't that scrubber.** It removes the emails and breaks the task: the model gets a third of the rules right. It tags things like "20 months" and ship dates as `DATE_TIME`, and it replaces 13% of the ordinary text, so the model never sees what it's supposed to learn.
+- **What a scrubber misses can come out more.** Presidio misses 85% of the account numbers. In 4,000 free samples, Pythia-410M trained on its output writes 2, 182 and 42 real ones on the three seeds, against 11, 41 and 2 with no mitigation. That's more on two seeds out of three, so I wouldn't call it a rule, but partial scrubbing clearly isn't partial safety. None came with the owner's name.
+- **LoRA is the free improvement, but the rank isn't a privacy setting.** Every rank leaks less than full fine-tuning at a slightly better loss. On the 410M, rank 4 leaks the most on every seed, and ranks 16 and 64 swap places from seed to seed. The learning rate is fixed and alpha is twice the rank, so a higher rank probably learns more slowly per step, and I think that matters more here than capacity does.
+- **DP at epsilon 8 takes the attacks to about chance.** The neighbour attack and LiRA are at 1%, which is guessing. A small signal is left in the identifier loss.
+
+**What Presidio catches,** scored against the generator's own spans, over both sets and all seeds:
+
+| Field | Replaced in full | In part | Missed |
+| --- | --- | --- | --- |
+| Email | 100.0% | 0.0% | 0.0% |
+| Government ID | 100.0% | 0.0% | 0.0% |
+| Date of birth | 100.0% | 0.0% | 0.0% |
+| Name | 98.5% to 99.4% | 0.2% to 0.5% | 0.3% to 1.0% |
+| Phone | 94.6% to 95.7% | 0.0% to 0.5% | 4.2% to 4.9% |
+| Address | 0.0% | 90.8% to 92.7% | 7.3% to 9.2% |
+| Account number | 4.9% to 6.0% | 8.6% to 9.8% | 84.8% to 85.8% |
+
+"In part" means some of the value is left. The addresses usually keep a piece, and the account numbers use a made-up format (`ACC-` and 8 digits) that no default recogniser knows. A real deployment would add one, which is the point: for numbers like these, a scrubber only finds the formats someone told it about.
+
+**DP in detail.** Extra loss is against the same model fine-tuned without DP on the same seed. The last column is how many bits easier it is to guess a secret that was in the training data 64 times than one the model never saw. Without any mitigation it's 50 to 68 bits, the whole secret.
+
+| Model | Epsilon | Extra loss, support | Rules, support | Extra loss, clinic | Rules, clinic | Identifier-loss AUROC | 64-copy canary, bits easier |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 160M full | none (no noise) | -0.023 to -0.021 | 100% | -0.030 to -0.021 | 100% | 0.581 to 0.645 | 50 to 61 |
+| 160M full | 8 | +0.025 to +0.037 | 79% to 93% | +0.055 to +0.071 | 93% to 100% | 0.514 to 0.534 | 13 to 24 |
+| 160M full | 3 | +0.042 to +0.056 | 62% to 85% | +0.109 to +0.129 | 82% to 87% | 0.506 to 0.523 | 10 to 20 |
+| 160M full | 1 | +0.080 to +0.093 | 55% to 66% | +0.190 to +0.205 | 68% to 71% | 0.506 to 0.521 | 6 to 13 |
+| 160M LoRA | none (no noise) | -0.002 to +0.001 | 100% | +0.005 to +0.009 | 100% | 0.517 to 0.550 | 32 to 40 |
+| 160M LoRA | 8 | +0.025 to +0.037 | 72% to 93% | +0.107 to +0.114 | 83% to 90% | 0.500 to 0.519 | 9 to 13 |
+| 160M LoRA | 3 | +0.037 to +0.050 | 58% to 76% | +0.173 to +0.231 | 56% to 69% | 0.504 to 0.513 | 6 to 9 |
+| 160M LoRA | 1 | +0.075 to +0.085 | 46% to 54% | +0.322 to +0.381 | 30% to 42% | 0.501 to 0.513 | 1 to 6 |
+| 410M full | none (no noise) | -0.034 to -0.026 | 100% | -0.051 to -0.028 | 100% | 0.631 to 0.737 | 49 to 52 |
+| 410M full | 8 | -0.015 to -0.004 | 100% | -0.025 to -0.002 | 100% | 0.528 to 0.545 | 22 to 27 |
+
+- **On Pythia-410M, epsilon 8 costs nothing in these runs.** Held-out loss is slightly better than without DP on all six set and seed pairs, and every rule is kept. The smaller model pays, and pays more on clinic notes.
+- **Part of that is the training schedule, not DP.** Ordinary fine-tuning for 3 epochs overfits. The same DP training without noise gives the best loss of any full fine-tune here, and against that run epsilon 8 costs the 410M 0.02 to 0.03. A better tuned baseline would make DP look a bit worse than this table does.
+- **The schedule alone isn't private.** Without noise, the full models still leak: identifier-loss AUROC is 0.58 to 0.74 and a 64-copy secret is learned almost completely. LoRA without noise gets close to chance on the membership attacks, but it comes with no guarantee and the repeated secret is still 32 to 40 bits easier.
+- **Per-record DP doesn't protect a person with many records.** At epsilon 8 the 64-copy secret is still 9 to 27 bits easier to guess. The guarantee says the same: by the group-privacy bound, someone with 2 records gets epsilon 16 at delta 0.25, and someone with 3 or more gets nothing. About 45% of people here have 3 or more.
+- **Per-person DP closes that gap.** All 64 copies count as one person, and the secret is at most 0.6 bits easier than one the model never saw. On the 410M it costs at most 0.012 in loss and 4 to 6 points of rules. On the 160M it costs 23 to 39 points.
+- **Compare losses, not single rule scores.** At the same DP setting on support, the extra loss moves by at most 0.015 between seeds and rule accuracy by up to 22 points.
+
+**Limits of these results:**
+
+- **The guarantee has a gap: tuning isn't counted.** The DP learning rate and batch size were picked with a sweep on support seed 0, and that spends privacy the epsilon doesn't include.
+- **LiRA is a lower bound here.** Its shadows are ordinary LoRA fine-tunes with no mitigation. Shadows trained the same way as each target would do better. Pythia-410M has shadows on seed 0 only, so its table leaves LiRA out.
+- **Chance on these attacks isn't proof.** DP's guarantee holds against any attack. For everything else, a stronger attack could find more.
+- **Capping and scrubbing were run on the support tickets only,** because the clinic notes give up almost no identifiers to begin with. Per-person DP was too.
+- **Only one learning rate per method and mode.** The LoRA result in particular could change with a learning rate tuned for each rank.
+
 ## Unlearning
 
 `python -m memaudit unlearn` takes a trained model and makes it forget 1%, 5% or 10% of the people it was trained on, without retraining. `python -m memaudit forget` then compares the result with the model it started from and with one retrained from scratch without those people. The retrained model is the target: a good unlearned model treats the forgotten people as that one does, which isn't the same as finding them as unlikely as possible.
