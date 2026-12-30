@@ -1,2 +1,3 @@
 # the Kaggle code zip (git archive) leaves out the grid results; the notebooks never read them
 results/grid-kaggle export-ignore
+results/unlearning export-ignore

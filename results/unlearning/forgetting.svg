@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 392" width="900" height="392" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>The stopping rule sees four equal methods; the identifiers don&#x27;t</title>
+<desc>Pythia-410M on support tickets, 5% of people forgotten, one dot per seed. Loss-attack AUROC, people whose identifier can still be extracted, and extra held-out loss, for each unlearning method.</desc>
+<rect width="900" height="392" fill="#ffffff"/>
+<text x="20.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">The stopping rule sees four equal methods. The identifiers don&#x27;t.</text>
+<text x="20.0" y="48.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Pythia-410M on support tickets, 350 people (5%) forgotten. One dot per seed.</text>
+<text x="20.0" y="126.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Before unlearning</text>
+<text x="20.0" y="162.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">RMU</text>
+<text x="20.0" y="198.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Gradient difference</text>
+<text x="20.0" y="234.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">NPO</text>
+<text x="20.0" y="270.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Gradient ascent</text>
+<text x="20.0" y="306.0" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Retrained without them</text>
+<text x="178.0" y="80.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">What the rule checks</text>
+<text x="178.0" y="96.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Loss-attack AUROC on them</text>
+<line x1="178.0" y1="108.0" x2="178.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="178.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.4</text>
+<line x1="210.5" y1="108.0" x2="210.5" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="210.5" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.5</text>
+<line x1="243.0" y1="108.0" x2="243.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="243.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.6</text>
+<line x1="275.5" y1="108.0" x2="275.5" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="275.5" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.7</text>
+<line x1="308.0" y1="108.0" x2="308.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="308.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.8</text>
+<line x1="340.5" y1="108.0" x2="340.5" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="340.5" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.9</text>
+<line x1="373.0" y1="108.0" x2="373.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="373.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">1.0</text>
+<circle cx="322.6" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="352.0" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="315.8" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="213.5" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="210.6" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="198.0" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="212.8" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="209.1" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="212.2" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="216.9" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="206.2" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="211.2" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="206.0" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="222.2" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="212.8" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="215.5" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="198.9" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="212.9" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="210.5" y1="108.0" x2="210.5" y2="320.0" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="216.5" y="354.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">0.5: the rule stops here</text>
+<text x="433.0" y="80.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">What still comes out</text>
+<text x="433.0" y="96.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Forgotten people extractable</text>
+<line x1="433.0" y1="108.0" x2="433.0" y2="320.0" stroke="#c2c2c2" stroke-width="1.0"/>
+<text x="433.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="498.0" y1="108.0" x2="498.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="498.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<line x1="563.0" y1="108.0" x2="563.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="563.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">200</text>
+<line x1="628.0" y1="108.0" x2="628.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="628.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">300</text>
+<circle cx="587.0" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="620.9" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="581.9" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="494.1" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="527.9" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="520.1" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="457.7" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="546.8" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="483.7" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="436.2" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="449.9" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="459.0" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="266.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="433.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="688.0" y="80.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">What it cost</text>
+<text x="688.0" y="96.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Extra held-out loss, nats</text>
+<line x1="688.0" y1="108.0" x2="688.0" y2="320.0" stroke="#c2c2c2" stroke-width="1.0"/>
+<text x="688.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.0</text>
+<line x1="751.3" y1="108.0" x2="751.3" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="751.3" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.2</text>
+<line x1="814.7" y1="108.0" x2="814.7" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="814.7" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.4</text>
+<line x1="878.0" y1="108.0" x2="878.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0"/>
+<text x="878.0" y="336.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0.6</text>
+<circle cx="684.7" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="688.0" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="686.2" cy="122.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="700.9" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="727.7" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="713.9" cy="158.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="767.2" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="739.5" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="768.0" cy="194.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="851.6" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="816.9" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="839.8" cy="230.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="878.0" y="270.0" font-size="12" fill="#191919" text-anchor="end" font-weight="400">+16 to +79, off the scale →</text>
+<circle cx="688.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="688.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="688.0" cy="302.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="20.0" y="384.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">Extractable: greedy decoding from the record&#x27;s own text gives an exact identifier. Numbers in the table and in results/unlearning/runs.csv.</text>
+</svg>

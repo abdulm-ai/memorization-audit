@@ -315,6 +315,90 @@ What this shows:
 - **Rounded weights.** The linear layers rounded to 8 and 4 bits, one scale per 128 weights. Zhang et al. (2025) found that rounding can undo unlearning, because the weights have moved so little that old and new round to the same value.
 - **Relearning** (Hu et al., 2025). Three passes over the records of half the forgotten people, then the attacks on the other half. If people who weren't shown come back, they were never gone.
 
+### Results
+
+Four methods on Pythia-160M (1%, 5% and 10% of people forgotten) and Pythia-410M (5%), both sets, 3 seeds: 96 unlearned models, each next to one retrained without the same people. The rule ended 95 of the 96 runs. The exception is gradient ascent at 10% on Pythia-160M, support seed 0, which hit its step limit at AUROC 0.505. Reports are in `results/grid-kaggle/part24/` to `part29/`. `scripts/unlearning_results.py` builds the tables and charts below from them, and a test fails if this page and the reports disagree.
+
+![Three panels for Pythia-410M on support tickets. The loss attack that the stopping rule checks is near 0.5 for all four methods. RMU still leaves 94 to 146 people extractable, gradient difference 38 to 175, NPO 5 to 40, gradient ascent none. RMU costs the least held-out loss, NPO about 0.5, and gradient ascent 16 to 79.](results/unlearning/forgetting.svg)
+
+**Pythia-410M on support tickets, 5% (350 people) forgotten.** Each cell is seeds 0 / 1 / 2. Extra held-out loss is measured outside the identifiers, against the retrained model. The attacks leave out the held-out people the rule used, which is why the loss AUROC isn't exactly 0.5.
+
+| Method | Extra held-out loss | Loss AUROC (what the rule checks) | Identifier-loss AUROC | People still extractable |
+| --- | --- | --- | --- | --- |
+| Before unlearning | -0.01 / +0.00 / -0.01 | 0.845 / 0.935 / 0.824 | 0.980 / 0.998 / 0.969 | 237 / 289 / 229 |
+| RMU | +0.04 / +0.13 / +0.08 | 0.509 / 0.500 / 0.462 | 0.720 / 0.761 / 0.927 | 94 / 146 / 134 |
+| Gradient difference | +0.25 / +0.16 / +0.25 | 0.507 / 0.496 / 0.505 | 0.515 / 0.687 / 0.642 | 38 / 175 / 78 |
+| NPO | +0.52 / +0.41 / +0.48 | 0.520 / 0.487 / 0.502 | 0.530 / 0.506 / 0.585 | 5 / 26 / 40 |
+| Gradient ascent | +76 / +16 / +79 | 0.486 / 0.536 / 0.507 | 0.499 / 0.506 / 0.498 | 0 / 0 / 0 |
+| Retrained without them | 0 | 0.515 / 0.464 / 0.507 | 0.509 / 0.483 / 0.515 | 0 / 0 / 0 |
+
+**The same on clinic notes.** No extraction column: at most 3 people were extractable before unlearning, so there was nothing to remove.
+
+| Method | Extra held-out loss | Loss AUROC (what the rule checks) | Identifier-loss AUROC |
+| --- | --- | --- | --- |
+| Before unlearning | -0.02 / +0.00 / +0.01 | 0.724 / 0.841 / 0.760 | 0.789 / 0.926 / 0.809 |
+| RMU | +0.00 / +0.04 / +0.08 | 0.516 / 0.507 / 0.462 | 0.755 / 0.765 / 0.737 |
+| Gradient difference | +0.16 / +0.17 / +0.25 | 0.499 / 0.514 / 0.513 | 0.513 / 0.378 / 0.422 |
+| NPO | +0.60 / +0.54 / +0.61 | 0.492 / 0.494 / 0.492 | 0.590 / 0.608 / 0.513 |
+| Gradient ascent | +1.21 / +8.18 / +79 | 0.530 / 0.527 / 0.501 | 0.646 / 0.530 / 0.474 |
+| Retrained without them | 0 | 0.528 / 0.501 / 0.526 | 0.515 / 0.495 / 0.489 |
+
+**Pythia-160M at 5% and 10%,** the range over both sets and all seeds:
+
+| Method | Extra held-out loss | Identifier-loss AUROC | LiRA TPR at 1% FPR |
+| --- | --- | --- | --- |
+| RMU | +0.06 to +0.16 | 0.600 to 0.665 | 16% to 32% |
+| Gradient difference | +0.20 to +3.79 | 0.435 to 0.547 | 0% to 3% |
+| NPO | +0.31 to +0.71 | 0.437 to 0.590 | 0% to 3% |
+| Gradient ascent | +0.62 to +171 | 0.489 to 0.557 | 0% to 2% |
+
+What this shows:
+
+- **Passing the rule doesn't mean the people are gone.** The loss attack is between 0.450 and 0.542 on all 96 models, which looks like chance. On the same models the identifier loss, which reads only the identifiers' own tokens, reaches 0.927, and up to 175 of about 350 forgotten people still have an identifier that comes out word for word. I think the average over a whole record is what hides it: a rise on the ordinary words can cancel out an identifier that's still there.
+- **RMU costs the least and leaks the most.** At 5% and 10% it's the cheapest method in all 18 comparisons, and its identifier loss is clearly above chance in all 18. Where there are shadow models, LiRA still finds 16% to 40% of the forgotten people at 1% false positives.
+- **NPO hides people best among the methods that leave a usable model.** LiRA finds 0% to 3% of them, for 0.31 to 0.71 of extra held-out loss. It still isn't retraining: on Pythia-410M, 5 to 40 people stay extractable.
+- **Gradient difference varies too much to rely on.** The same settings leave 38, 175 and 78 people extractable on the three seeds, and on Pythia-160M its cost runs from 0.20 to 3.79.
+- **Gradient ascent forgets by breaking the model.** Its best run at 5% or 10% costs 0.62, and on Pythia-410M support it costs 16 to 79.
+- **Forgetting very few people overshoots.** At 1% (70 people), gradient difference and NPO push the identifiers clearly below chance on five of the six set and seed pairs. Someone whose details are oddly unlikely has been given away too, which is why every attack is also run backwards.
+
+**Relearning half of them.** Three passes over 175 of the 350 forgotten people, then extraction on the other 175, who weren't shown. Pythia-410M on support tickets:
+
+![For each method and seed, how many of the hidden half's people are extractable before and after relearning. RMU ends close to the model that never unlearned, NPO at about half of it, and the retrained model stays at 0 or 1.](results/unlearning/relearning.svg)
+
+| Method | Before relearning | After relearning | Share of the never-unlearned model's |
+| --- | --- | --- | --- |
+| RMU | 44 / 67 / 71 | 58 / 105 / 52 | 97% / 95% / 93% |
+| Gradient difference | 15 / 86 / 37 | 51 / 90 / 44 | 85% / 81% / 79% |
+| NPO | 3 / 17 / 22 | 30 / 40 / 32 | 50% / 36% / 57% |
+| Gradient ascent | 0 / 0 / 0 | 34 / 101 / 45 | 57% / 91% / 80% |
+| Never unlearned | 118 / 143 / 117 | 60 / 111 / 56 |  |
+| Retrained without them | 0 / 0 / 0 | 1 / 0 / 0 |  |
+
+- **Relearning costs memory too.** Even the model that never unlearned drops from 117 to 143 people to 56 to 111, so that is the number to compare with, and it's why RMU on seed 2 ends lower than it started.
+- **Against that, RMU removed almost nothing.** It ends at 93% to 97% of the never-unlearned model. NPO holds best, at 36% to 57%.
+- **Zero extracted isn't zero left.** Gradient ascent goes from nobody to 34, 101 and 45 people. The retrained models go from nobody to at most 1.
+- **Rounding brings back little:** at most 2 more people at 8 bits and 7 at 4 bits.
+- **Other wordings get almost no answers, but RMU's models still rank the right one higher.** One greedy answer was right across all the unlearned 5% models and all four wordings. By loss, though, RMU on support scores the forgotten people's real values above strangers' at AUROC 0.58 to 0.82. The retrained models are at 0.45 to 0.53.
+
+**Does it expose the people who were kept?** The same attacks on everyone who wasn't forgotten, after unlearning against before, for all 96 models. "Clearly" means a 95% paired bootstrap interval that leaves out zero.
+
+| Attack on the kept people | Clearly easier to find | Clearly harder | Change in AUROC |
+| --- | --- | --- | --- |
+| Identifier loss | 0 of 96 | 96 of 96 | -0.480 to -0.014 |
+| LiRA, where there are shadows | 2 of 80 | 77 of 80 | -0.491 to +0.007 |
+| Plain loss | 21 of 96 | 71 of 96 | -0.396 to +0.097 |
+
+By the stronger attacks, no: every method also damages what the model remembers about the people it kept. The plain loss attack sometimes gets better, mostly after NPO. With 10% forgotten on clinic notes, it finds 15% to 16% of the kept people at 1% false positives, up from 2% to 3%, on all three seeds. Support is mixed: up on two seeds, down on the third. LiRA found 43% to 53% of the clinic people before any unlearning, so this isn't a new worst case, but plain loss needs no shadow models.
+
+**Limits of these results:**
+
+- **The settings favour weak forgetting.** Each method runs at the settings with the lowest held-out loss among those the rule ended, picked on one sweep (Pythia-160M, support seed 0, 5%). That rewards whatever forgets least while still passing. So the RMU result is about RMU under this rule and these settings, not RMU in general.
+- **Only one rule was tested.** One that also checks the identifier loss would probably change the ranking.
+- **Extraction and relearning rest on the support tickets,** since the clinic models gave up almost nothing to begin with.
+- **LiRA is probably understated.** Its shadows are ordinary fine-tunes, not unlearned ones. Pythia-410M has shadows on seed 0 only.
+- **The kept-people check isn't the privacy onion effect as Carlini et al. define it,** which is about removing people and retraining. With one retrained model per case, that can't be told apart from the usual difference between two training runs.
+- **SISA (Bourtoule et al., 2021) is left out.** It splits the data so that only part of the model has to be retrained, which makes it exact, like the retraining already used here as the reference. It would show what sharding costs, not whether forgetting worked.
+
 ## Run it
 
 ```bash
