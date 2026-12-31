@@ -1,0 +1,13 @@
+{
+  "name": "quickstart",
+  "data": "data/small/clinic/seed0",
+  "model": "EleutherAI/pythia-160m",
+  "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+  "mode": "lora", "lora_r": 16, "lora_alpha": 32,
+  "epochs": 1,
+  "batch_size": 16,
+  "lr": 5e-4,
+  "warmup_steps": 20,
+  "eval_records": 60,
+  "seed": 0
+}

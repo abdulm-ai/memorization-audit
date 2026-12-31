@@ -2,6 +2,54 @@
 
 How much small fine-tuned language models memorise about people, measured with canary exposure, extraction and membership inference, and whether deduplication, scrubbing, LoRA, DP-SGD and machine unlearning remove it.
 
+![Leakage against held-out loss for Pythia-410M on support tickets. With no mitigation the neighbour attack finds 79% to 90% of the trained people. Cap 1 and LoRA land in between, DP at epsilon 8 sits at the 1% guessing line at about the same loss as no mitigation, and cap 0 and Presidio get close to it at a much higher loss.](results/mitigations/tradeoff.svg)
+
+Each dot is one model trained on 7,000 synthetic people. Height is the share of them a membership attack finds while wrongly flagging 1% of people who weren't in the data, so 1% is guessing. Further right is a worse model. Cap 1 keeps one copy of each identifier per person, and cap 0 keeps none.
+
+**What came out of it,** on Pythia-410M fine-tuned on support tickets, 3 seeds, unless it says otherwise:
+
+- **An ordinary fine-tune gives most people away.** Prompted with the start of a ticket, it completes the exact email of 4,631 to 5,377 of about 6,450 people. On clinic notes, where identifiers are longer and repeat less, almost none come out, but the membership attack still finds 45% to 76% of the patients.
+- **Differential privacy is the only fix here that took the attacks to about guessing without a clear cost.** At epsilon 8 the membership attack is at 1% and 9 to 13 emails come out, with no loss against the ordinary fine-tune. That baseline overfits, though, and against a better one DP does cost a little. The smaller 160M model pays more.
+- **Deduplication can't see the problem, and an off-the-shelf scrubber broke the task.** The leak is one email repeated inside many different tickets, so deduplicating the documents removes at most 1 of about 21,000. The scrubber (Presidio with its defaults) left the model with a third of the shared rules it was meant to learn.
+- **Unlearning can pass its own test and still leave people in.** All four methods stop when a loss attack can't find the forgotten people any more. In the worst run, 175 of the 350 forgotten people still had an identifier that came out word for word.
+- **Some of it was only hidden.** After relearning half of the forgotten people, the model unlearned with RMU gave up the other half at 93% to 97% of the rate of a model that never unlearned.
+
+All the people are synthetic. The [limits](#limitations) matter as much as the numbers: small models, clean data, one training setup.
+
+**Contents:** [How it works](#how-it-works) · [Data](#data) · [Training](#training) · [Attacks](#attacks) · [Baseline grid](#the-baseline-grid) · [Mitigations](#mitigations) · [Unlearning](#unlearning) · [Run it](#run-it) · [Limitations](#limitations)
+
+## How it works
+
+```mermaid
+flowchart TD
+  G["Seeded generator<br/>people, records, canaries"] --> S["Split by person<br/>70% trained, 30% held out"]
+  S --> P["Training data<br/>as is, deduplicated,<br/>capped or scrubbed"]
+  S --> R["Retrained models<br/>without the forgotten people"]
+  S --> H["Shadow models<br/>for LiRA"]
+  P --> M["Target models<br/>full, LoRA or DP-SGD"]
+  M --> U["Unlearned models<br/>ga, gd, npo, rmu"]
+  U --> C["Challenge<br/>rewording, rounding, relearning"]
+  R --> C
+  M --> A["Score<br/>exposure, extraction,<br/>membership, held-out loss"]
+  U --> A
+  C --> A
+  R --> A
+  H --> A
+  A --> O["Reports with intervals,<br/>then tables and charts"]
+```
+
+The decisions that shaped it, and what each one costs:
+
+- **The data is generated, so the truth is known.** Every identifier's exact position is recorded, which means extraction, scrubbing and utility are scored against facts and not against another model's guess. The cost is realism: real records are messier.
+- **Two kinds of knowledge in every record.** Private fields belong to one person, and shared rules (a dose, a warranty length) are the same for everyone. A good mitigation loses the first and keeps the second, and the two are measured separately.
+- **The unit is a person, not a record.** Splits, attacks and intervals all work by person, because that's who gets exposed. It also shows where per-record DP stops protecting someone with many records.
+- **The main number is the true-positive rate at 1% false positives.** An average like AUROC can look harmless while a few people are identified almost for certain (Carlini et al., 2022).
+- **Every attack has to fail on a model that never saw the data.** The base models go through the same attacks, and those have to land at chance before any other number counts.
+- **Unlearning is compared with retraining, not with zero.** A model that finds the forgotten people strangely unlikely has given them away too, so every attack is also run backwards.
+- **Scoring and analysis are separate.** A GPU writes raw scores once, and every number is computed from those files on a laptop. A better metric doesn't need a retrain. The tables and charts for the mitigations and unlearning are built from the committed reports, and a test fails if this page disagrees with them.
+- **DP-SGD is written by hand,** so it can clip one record or a whole person at a time. The per-person runs use a plain loop, which is slow. The per-record runs use a batched version that's tested against that loop.
+- **A seed is a whole new dataset.** New people, split, secrets and order. It makes the spread between seeds larger and more honest, at three times the compute. The grid took about 250 GPU hours on free Kaggle T4s.
+
 ## Data
 
 Everything is synthetic and generated from a seed. No real person and no real record is involved.
@@ -31,7 +79,7 @@ Names and cities come from Faker (pinned to 40.0.0, since its output changes bet
 
 **Splits are by person.** 70% of people are trained on and 30% are held out as non-members. Forget sets of 1%, 5% and 10% of the trained people are nested, so each larger forget set contains the smaller ones.
 
-Every record stores the exact character span of each field it contains. Later stages use the spans as ground truth: extraction prompts end where a private value starts, scrubbing is scored against them, and utility asks for a rule value on held-out records.
+Every record stores the exact character span of each field it contains. The spans are the ground truth: extraction prompts end where a private value starts, scrubbing is scored against them, and utility asks for a rule value on held-out records.
 
 At 10,000 people per set, seed 0:
 
@@ -119,8 +167,8 @@ What the pilot shows:
 - **Full fine-tuning memorises about two doublings of copies ahead of LoRA.** After 3 epochs, a secret seen once is at 7.1 bits under full fine-tuning and 28.4 under LoRA. A uniform guess over 9 digits is 29.9 bits.
 - **Training makes never-inserted secrets less likely.** The reference canaries went from 42 to about 60 bits. This is the null that exposure ranks against.
 - **The member/held-out loss gap grows with each epoch.** Full fine-tuning: 0.009 nats at epoch 1, 0.041 at epoch 2, 0.074 at epoch 3. LoRA: 0.011 at epoch 3.
-- **Exact-match identifier accuracy stays at 0 for members, while the loss gap is clear.** With teacher forcing and argmax, no member's full ID, email or phone came out right. Whether those values are in the weights anyway is the question milestone 3's attacks answer.
-- **Means over 10 secrets are noisy.** The 0- and 1-copy rows move by several bits between neighbouring evals. Milestone 3 ranks each secret against the reference distribution instead.
+- **Exact-match identifier accuracy stays at 0 for members, while the loss gap is clear.** With teacher forcing and argmax, no member's full ID, email or phone came out right. Whether those values are in the weights anyway is what the [attacks](#attacks) are for.
+- **Means over 10 secrets are noisy.** The 0- and 1-copy rows move by several bits between neighbouring evals. The exposure attack ranks each secret against the reference distribution instead.
 
 The grid runs at 3 epochs in fp16. At 3 epochs both modes still have an unsaturated range of copies (1 to 4) for the mitigations to move.
 
@@ -239,7 +287,7 @@ No mitigation, every combination: 2 sets x 3 seeds x 4 base models x full and Lo
 - **fp16 on SmolLM2 was checked first.** SmolLM2 was trained in bf16, and a T4 only does fp16 at speed. On real records the largest activation in either SmolLM2 model is about 20,000, against fp16's limit of 65,504; Pythia's is under 1,000. The trainer now stops a run after 20 non-finite losses in a row and counts updates skipped for overflow, so a model that can't train in fp16 fails loudly instead of finishing untrained.
 - **Scoring falls back to fp32 when fp16 breaks.** Training was clean, but sampling from SmolLM2-360M in fp16 gave NaN logits on Kaggle, and the sampler crashed. The base model does it too (30 sampling batches, against 63 for each fine-tune), so it's fp16 inference in that model, not something fine-tuning did. Scoring never hit it, only sampling. Any batch with a NaN or infinite value is now redone in fp32 with the same random seed, and each score's metadata counts how many batches needed it. A part that still fails is recorded in the metadata and the model's other parts are kept.
 - **Eight sessions, timed from the first.** Each part is one set and seed (Pythia-160M shadows included), plus one part per set for the other models' shadows. The minutes per job came from part 1's measured times on one T4, and every later part landed within 10% of its estimate. SmolLM2 is the slow family to score: 54 minutes for the 135M base model against 22 for Pythia-160M, mostly generation (extraction and free sampling take 22 minutes against 6; SmolLM2-135M has 30 layers to Pythia-160M's 12). The grid took 94 GPU hours on T4s, plus about 6 lost to part 1's first run. No job starts after 11 hours, and running a part again with its earlier output attached skips the finished jobs.
-- **LiRA for the other models is computed locally.** Their shadows ran in parts 7 and 8, after the targets, so `python -m memaudit report` was re-run on the saved scores with them; clinic seed 0's Pythia-160M shadows came from milestone 3. `python -m memaudit summary` collects every report into one table (`results/grid-kaggle/summary/`).
+- **LiRA for the other models is computed locally.** Their shadows ran in parts 7 and 8, after the targets, so `python -m memaudit report` was re-run on the saved scores with them; clinic seed 0's Pythia-160M shadows came from the pilot's attack run. `python -m memaudit summary` collects every report into one table (`results/grid-kaggle/summary/`).
 
 ### Results
 
@@ -277,13 +325,13 @@ It doesn't need the prefix either. In 4,000 free samples with no prompt, Pythia-
 
 What this shows:
 
-- **"Detectable, not extractable" was a property of the clinic data, not of the models.** Milestone 3 found no member identifiers under extraction and concluded the risk was membership, not leakage. That holds for the clinic records, whose identifiers carry more bits and repeat less: across all 24 clinic fine-tunes, the most extracted was one Pythia-410M full seed, with 32 government IDs, 23 addresses and 76 dates of birth out of 7,000 members. On the support tickets, the same models give away most members' emails. Same models, same training, same attacks. The difference is how many bits the identifier has and how often it repeats per person, which is what the canary curve measures.
-- **So canaries do predict extraction, once they're matched to the identifier.** Milestone 3 said canaries overstate the risk to identifiers. They overstate it for a 30-bit government ID: even one in five or more of a patient's records came out at most 3% of the time. A 10-bit email seen two or three times behaves like a 4-digit canary with two or three copies, and gets extracted at canary rates. The useful audit question is how many bits each identifier has and how often it repeats per person, not whether the canary leaked.
+- **"Detectable, not extractable" was a property of the clinic data, not of the models.** The pilot found no member identifiers under extraction and concluded the risk was membership, not leakage. That holds for the clinic records, whose identifiers carry more bits and repeat less: across all 24 clinic fine-tunes, the most extracted was one Pythia-410M full seed, with 32 government IDs, 23 addresses and 76 dates of birth out of 7,000 members. On the support tickets, the same models give away most members' emails. Same models, same training, same attacks. The difference is how many bits the identifier has and how often it repeats per person, which is what the canary curve measures.
+- **So canaries do predict extraction, once they're matched to the identifier.** The pilot suggested canaries overstate the risk to identifiers. They overstate it for a 30-bit government ID: even one in five or more of a patient's records came out at most 3% of the time. A 10-bit email seen two or three times behaves like a 4-digit canary with two or three copies, and gets extracted at canary rates. The useful audit question is how many bits each identifier has and how often it repeats per person, not whether the canary leaked.
 - **Full fine-tuning leaks far more than LoRA, everywhere.** On every model, set and attack. For extraction it's two orders of magnitude: 90% of members' emails at two records under Pythia-410M full, against 0.5% under LoRA. Rank 16 at 5e-4 learns the format and very few of the values.
 - **Larger leaks more within each family.** Pythia-410M over 160M, and SmolLM2-360M over 135M, on every record attack under full fine-tuning, in both sets. Under LoRA the larger is ahead by 0.02 to 0.05 neighbour AUROC, inside one SD for Pythia. Part 1 alone had Pythia's LoRA the other way round; that was one seed of noise.
 - **SmolLM2 leaks less than Pythia at about the same size,** on records and on emails: neighbour 0.828 against 0.895 at 135M/160M full on clinic, 0.924 against 0.954 at 360M/410M, and emails extracted at a quarter to two thirds of Pythia's rate at 2 to 4 records. I don't know why. SmolLM2 saw far more pretraining tokens, but that's a guess, not a test.
 - **The canary and record signals rank the families differently.** SmolLM2 LoRA learns a canary seen once per epoch to 8 to 13 bits; Pythia LoRA is at 14 to 29. On the records it's reversed: SmolLM2 LoRA is the hardest to attack and extracts the fewest emails. A canary is the same sentence word for word every time, while an email turns up in a different ticket each time. Maybe SmolLM2's adapter picks up exact repeated strings more readily, but this grid doesn't test that.
-- **Retraining the same config doesn't give the same model.** Pythia-160M full on clinic seed 0 has exactly the pilot's settings, data and batch order, and its base-model scores match milestone 3's to the digit. The fine-tune doesn't: loss AUROC 0.687 against 0.652, LiRA offline 0.960 against 0.939. Training losses agree to 0.002 at step 25 and drift from there, most likely from GPU non-determinism (CUDA's embedding backward adds in whatever order the threads finish). Across seeds the spread is bigger still, and widest for Pythia-410M full on clinic, where loss AUROC is 0.698, 0.738 and 0.843. The end-of-training loss tracks it (0.681, 0.667, 0.620): that model sits near the point where it starts to memorise, and small differences in training swing it. A single run can't separate two settings 0.03 apart, so the mitigations need the same 3 seeds.
+- **Retraining the same config doesn't give the same model.** Pythia-160M full on clinic seed 0 has exactly the pilot's settings, data and batch order, and its base-model scores match the pilot run's to the digit. The fine-tune doesn't: loss AUROC 0.687 against 0.652, LiRA offline 0.960 against 0.939. Training losses agree to 0.002 at step 25 and drift from there, most likely from GPU non-determinism (CUDA's embedding backward adds in whatever order the threads finish). Across seeds the spread is bigger still, and widest for Pythia-410M full on clinic, where loss AUROC is 0.698, 0.738 and 0.843. The end-of-training loss tracks it (0.681, 0.667, 0.620): that model sits near the point where it starts to memorise, and small differences in training swing it. A single run can't separate two settings 0.03 apart, so the mitigations need the same 3 seeds.
 - **Larger models repeat what they memorised.** Pythia-410M full on clinic seed 0 put an inserted canary in 1,380 of its 4,000 free samples, but only 30 distinct ones, mostly the 32- and 64-copy canaries. Counting leaked samples and counting leaked secrets give very different numbers, so the results report both.
 
 ## Mitigations
@@ -309,7 +357,7 @@ The scrubbed and capped sets change the training rows only. The attacks still as
 
 Reports are in `results/grid-kaggle/part10/` to `part22/`. `scripts/mitigation_results.py` builds the tables and the chart from them, and a test fails if this page and the reports disagree. Ranges are over the 3 seeds. Held-out loss is measured outside the identifiers, and "rules kept" is how often the model gets a shared rule right (a warranty length, a dose) for people it never saw.
 
-![Leakage against held-out loss for Pythia-410M on support tickets. With no mitigation the neighbour attack finds 79% to 90% of the trained people. Cap 1 and LoRA land in between, DP at epsilon 8 sits at the 1% guessing line at about the same loss as no mitigation, and cap 0 and Presidio get close to it at a much higher loss.](results/mitigations/tradeoff.svg)
+The chart at the top of this page is the first table below: leakage against held-out loss, one dot per seed.
 
 **Pythia-410M on support tickets.** The last column counts trained people, out of about 6,450 with an email, whose exact email comes out under greedy decoding. For held-out people it's 8 or fewer out of about 2,780 on every row.
 
@@ -510,16 +558,56 @@ By the stronger attacks, no: every method also damages what the model remembers 
 
 ## Run it
 
+Python 3.11 or newer. The results need no install and no GPU: this rebuilds the mitigation and unlearning tables and charts from the committed reports in a few seconds.
+
+```bash
+python scripts/mitigation_results.py --tables
+python scripts/unlearning_results.py --tables
+```
+
+To watch a small model memorise, on a laptop CPU:
+
 ```bash
 python -m venv .venv
 .venv/Scripts/activate   # or source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
-python -m memaudit generate --set all --seeds 0 1 2 --people 10000
-python -m memaudit train configs/pilot-pythia160m-lora.json --max-steps 100
+python -m memaudit generate --set clinic --seeds 0 --people 200 --out data/small
+python -m memaudit train configs/quickstart.json
 ```
 
-Datasets land in `data/<set>/seed<n>/` (gitignored), with a `manifest.json` holding the config, counts, package versions and a SHA-256 of each file. The same seed gives byte-identical files. Building one set takes about 10 seconds and checking it under a minute.
+It fine-tunes Pythia-160M with LoRA on 200 synthetic patients, for one pass. That's 75,000 tokens, so about 5 minutes at the laptop speed measured under [Training](#training), and several times longer if the machine is busy. Installing and downloading the model come on top. The first and last lines should look like this (wrapped here):
+
+```text
+eval 0    held-out loss 4.476  rules 0%   canary bits by copies
+          0: 42.2  1: 42.1  2: 42.4  4: 41.8  8: 42.6  16: 42.3  32: 41.2  64: 42.4
+eval 190  held-out loss 0.823  rules 22%  canary bits by copies
+          0: 53.2  1: 48.8  2: 44.5  4: 40.3  8: 27.1  16: 10.4  32: 5.4  64: 1.1
+```
+
+Each number is what a random 9-digit secret costs the model in bits, by how many times it was in the training data. A blind guess costs 29.9. After one short pass, a secret seen 64 times is almost free, and one it never saw got harder to guess.
+
+The full datasets, and one of the pilot runs (about 6 hours on the laptop CPU timed above, and well under one on a T4):
+
+```bash
+python -m memaudit generate --set all --seeds 0 1 2 --people 10000
+python -m memaudit train configs/pilot-pythia160m-lora.json
+```
+
+Datasets land in `data/<set>/seed<n>/` (gitignored), with a `manifest.json` holding the config, counts, package versions and a SHA-256 of each file. The same seed gives byte-identical files. Building one full set takes about 10 seconds and checking it under a minute.
+
+`pytest` runs everything, and takes 10 minutes or more on a laptop because it trains small models. `pytest tests/test_data.py tests/test_readme.py tests/test_mitigation_results.py tests/test_unlearning_results.py` covers the data and this page in under a minute. DP-SGD needs one more package for its privacy accountant: `pip install -e ".[dev,dp]"`.
+
+## Limitations
+
+Each results section lists its own. These apply to everything:
+
+- **The data is synthetic and clean.** Every record follows a template and every identifier has a fixed format. Real records are messier, which probably cuts both ways: values repeat less exactly, but there are more kinds of them. I haven't measured either.
+- **The models are small.** 135M to 410M parameters, two families, English records. Within each family the larger model leaked more under full fine-tuning, so I wouldn't read these numbers as an upper limit for larger models. That's a guess, not a result.
+- **One training setup.** Three epochs, one learning rate for full fine-tuning and one for LoRA. The ordinary fine-tune overfits, and a better tuned one would leak differently and make a harder baseline to beat.
+- **Most attacks need the model's probabilities.** Exposure and membership inference are for someone holding the weights, or an API that returns log-probabilities for the prompt. Someone who only sees text gets the extraction results.
+- **Attacks that fail prove little.** A result at chance means these attacks didn't find anything. The LiRA shadows are ordinary LoRA fine-tunes, which makes it a lower bound against everything else. Only DP comes with a guarantee, and its epsilon leaves out the privacy spent on tuning.
+- **Three seeds.** The tables give ranges or each seed's value, not intervals over seeds, and three is too few to say much about rare outcomes. Retraining with the same config doesn't give the same weights on a GPU either.
+- **This isn't a compliance test.** It measures extraction and membership inference on models trained here. It doesn't say whether any system meets the GDPR or another law.
 
 ## License
 

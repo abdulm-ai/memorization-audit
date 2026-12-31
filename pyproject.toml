@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+dp = ["opacus==1.6.0"]  # its privacy accountant, for DP-SGD (memaudit/dp.py)
 
 [tool.setuptools]
 packages = ["memaudit", "memaudit.data"]

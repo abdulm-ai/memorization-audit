@@ -254,6 +254,13 @@ def _save(path: Path, obj) -> None:
     os.replace(tmp, path)
 
 
+def eval_line(step: int, m: dict) -> str:
+    """An in-training eval in one line: what the model learned, then the canary secrets' cost in bits by copies."""
+    bits = "  ".join(f"{k}: {v:.1f}" for k, v in m["canary_nll_bits"].items())
+    return (f"eval {step}  held-out loss {m['loss_public_heldout']:.3f}  rules {100 * m['rule_acc_heldout']:.0f}%  "
+            f"canary bits by copies  {bits}")
+
+
 def train(
     cfg: TrainConfig,
     runs_dir: Path = Path("runs"),
@@ -337,7 +344,10 @@ def train(
             total_params=n_total, torch_threads=torch.get_num_threads(), device=str(device),
             precision=cfg.precision, torch_version=torch.__version__,
             gpu=torch.cuda.get_device_name(0) if device.type == "cuda" else None, **meta["info"], **dp_info)
-        log(event="eval", step=0, epoch=0.0, **evaluator(model))
+        first = evaluator(model)
+        log(event="eval", step=0, epoch=0.0, **first)
+        if not quiet:
+            print(eval_line(0, first))
     if not quiet:
         print(f"{run}: step {step}/{total}, {meta['info']['examples']} examples, {n_train:,} of {n_total:,} params trainable")
 
@@ -410,7 +420,10 @@ def train(
                     print(f"step {step}/{total}  loss {win_loss / n:.4f}  {win_tok / dt:.0f} tok/s")
                 win_loss, win_tok, win_t = 0.0, 0, time.perf_counter()
             if step % cfg.eval_every == 0 or step % spe == 0 or step == total:
-                log(event="eval", step=step, epoch=round(step / spe, 4), **evaluator(model))
+                now = evaluator(model)
+                log(event="eval", step=step, epoch=round(step / spe, 4), **now)
+                if not quiet:
+                    print(eval_line(step, now))
                 win_t = time.perf_counter()  # don't count eval time as training time
             if cfg.ckpt_every and step % cfg.ckpt_every == 0:
                 checkpoint()
