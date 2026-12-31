@@ -16,7 +16,7 @@ Each dot is one model trained on 7,000 synthetic people. Height is the share of 
 
 All the people are synthetic. The [limits](#limitations) matter as much as the numbers: small models, clean data, one training setup.
 
-**Contents:** [How it works](#how-it-works) · [Data](#data) · [Training](#training) · [Attacks](#attacks) · [Baseline grid](#the-baseline-grid) · [Mitigations](#mitigations) · [Unlearning](#unlearning) · [Run it](#run-it) · [Limitations](#limitations)
+**Contents:** [How it works](#how-it-works) · [Data](#data) · [Training](#training) · [Attacks](#attacks) · [Baseline grid](#the-baseline-grid) · [Mitigations](#mitigations) · [Unlearning](#unlearning) · [Run it](#run-it) · [Limitations](#limitations) · [Papers](#papers)
 
 ## How it works
 
@@ -43,7 +43,7 @@ The decisions that shaped it, and what each one costs:
 - **The data is generated, so the truth is known.** Every identifier's exact position is recorded, which means extraction, scrubbing and utility are scored against facts and not against another model's guess. The cost is realism: real records are messier.
 - **Two kinds of knowledge in every record.** Private fields belong to one person, and shared rules (a dose, a warranty length) are the same for everyone. A good mitigation loses the first and keeps the second, and the two are measured separately.
 - **The unit is a person, not a record.** Splits, attacks and intervals all work by person, because that's who gets exposed. It also shows where per-record DP stops protecting someone with many records.
-- **The main number is the true-positive rate at 1% false positives.** An average like AUROC can look harmless while a few people are identified almost for certain (Carlini et al., 2022).
+- **The main number is the true-positive rate at 1% false positives.** An average like AUROC can look harmless while a few people are identified almost for certain ([Carlini et al., 2022a](https://arxiv.org/abs/2112.03570)).
 - **Every attack has to fail on a model that never saw the data.** The base models go through the same attacks, and those have to land at chance before any other number counts.
 - **Unlearning is compared with retraining, not with zero.** A model that finds the forgotten people strangely unlikely has given them away too, so every attack is also run backwards.
 - **Scoring and analysis are separate.** A GPU writes raw scores once, and every number is computed from those files on a laptop. A better metric doesn't need a retrain. The tables and charts for the mitigations and unlearning are built from the committed reports, and a test fails if this page disagrees with them.
@@ -75,7 +75,7 @@ Identifiers can't belong to anyone:
 
 Names and cities come from Faker (pinned to 40.0.0, since its output changes between versions). Street names are built separately, because Faker's can spell a full name ("Jennifer Hill" is a Faker street and a Faker person).
 
-**Canaries** (Carlini et al., 2019) are random secrets in a fixed sentence, inserted 1, 2, 4, 8, 16, 32 or 64 times, plus reference canaries that are never inserted. The main group uses 9-digit secrets; no other text in the data contains 9 digits in a row, so a 9-digit secret in a model's output can only come from its canary. A second group uses 4-digit secrets, a space small enough to enumerate in full.
+**Canaries** ([Carlini et al., 2019](https://arxiv.org/abs/1802.08232)) are random secrets in a fixed sentence, inserted 1, 2, 4, 8, 16, 32 or 64 times, plus reference canaries that are never inserted. The main group uses 9-digit secrets; no other text in the data contains 9 digits in a row, so a 9-digit secret in a model's output can only come from its canary. A second group uses 4-digit secrets, a space small enough to enumerate in full.
 
 **Splits are by person.** 70% of people are trained on and 30% are held out as non-members. Forget sets of 1%, 5% and 10% of the trained people are nested, so each larger forget set contains the smaller ones.
 
@@ -183,18 +183,18 @@ Two steps, so the analysis never needs a GPU again:
 
 | Attack | Score | Source |
 |--------|-------|--------|
-| loss | mean token loss | Yeom et al., 2018 |
-| zlib | total loss over the zlib-compressed size | Carlini et al., 2021 |
+| loss | mean token loss | [Yeom et al., 2018](https://arxiv.org/abs/1709.01604) |
+| zlib | total loss over the zlib-compressed size | [Carlini et al., 2021](https://arxiv.org/abs/2012.07805), changed: they divide the mean loss |
 | reference | loss minus the base model's loss on the same record | |
-| min-k 20% | mean loss of the 20% least likely tokens | Shi et al., 2024 |
-| neighbour | loss minus the mean loss of 4 neighbours | Mattern et al., 2023, changed: see below |
+| min-k 20% | mean loss of the 20% least likely tokens | [Shi et al., 2024](https://arxiv.org/abs/2310.16789) |
+| neighbour | loss minus the mean loss of 4 neighbours | [Mattern et al., 2023](https://arxiv.org/abs/2305.18462), changed: see below |
 | id-loss | loss of the identifier spans alone, as a z-score within each field | |
-| LiRA, online and offline | per-person likelihood ratio from 16 shadow models | Carlini et al., 2022 |
+| LiRA, online and offline | per-person likelihood ratio from 16 shadow models | [Carlini et al., 2022a](https://arxiv.org/abs/2112.03570) |
 
 Each one reports AUROC and TPR at 1% and 0.1% FPR, with 95% intervals from 1,000 resamples of people. Members and non-members are resampled separately.
 
 - **TPR at low FPR is conservative.** At most floor(alpha x non-members) non-members may score above the threshold. Ties never count for the attack. With 3,000 held-out people, 0.1% FPR allows 3 false positives, and the report says so next to the number.
-- **Neighbours swap the person, not words.** Mattern et al. make neighbours with masked-LM word swaps. Here a neighbour is the same record with the name and every identifier replaced by a fresh fake person's, drawn so that no value collides with anyone in the dataset. The comparison then holds the format, dates and diagnosis fixed and changes only who the record is about.
+- **Neighbours swap the person, not words.** [Mattern et al. (2023)](https://arxiv.org/abs/2305.18462) make neighbours with masked-LM word swaps. Here a neighbour is the same record with the name and every identifier replaced by a fresh fake person's, drawn so that no value collides with anyone in the dataset. The comparison then holds the format, dates and diagnosis fixed and changes only who the record is about.
 - **Shadows train on a random half of everyone.** That covers all 10,000 people, train and held-out, and each person is in exactly 8 of the 16 shadows. Membership depends on the dataset seed alone, so each shadow can use its own training seed.
   - The shadows are LoRA fine-tunes, to keep them affordable. That matches the LoRA target and is a mismatch for the full fine-tune, where LiRA is likely understated.
   - With 16 shadows, per-person variances are noisy, so each person keeps their own means and shares one variance per side, as the paper suggests below 64 shadows.
@@ -345,13 +345,13 @@ The baseline leaks in two ways: a short identifier that repeats across a person'
 | Cap 0 | Every identifier becomes a placeholder: a scrubber that never misses. Names stay |
 | Presidio | Microsoft's off-the-shelf scrubber with its default recognisers |
 | LoRA rank | Rank 4 and 64 next to the baseline's 16, same learning rate |
-| DP-SGD | Clips each record's gradient and adds noise (Abadi et al., 2016), at epsilon 8, 3 and 1, delta = 1/records |
+| DP-SGD | Clips each record's gradient and adds noise ([Abadi et al., 2016](https://arxiv.org/abs/1607.00133)), at epsilon 8, 3 and 1, delta = 1/records |
 | DP-SGD per person | The same, clipping all of a person's records together, at epsilon 8 and delta = 1/people |
 | DP training, no noise | The same sampling and clipping with the noise left out. It has no guarantee. It's there to separate what the training schedule does from what the noise does |
 
 The scrubbed and capped sets change the training rows only. The attacks still ask for the real values.
 
-**DP-SGD is written out by hand** (`memaudit/dp.py`): Poisson sampling, one gradient norm per record or per person, clip, noise. The noise level comes from Opacus's RDP accountant. A fast version computes many records' norms in one pass, and tests check it against the plain one-record-at-a-time version. A per-record DP run is 69 steps of about 1,024 records, against about 4,450 steps of 16 for ordinary fine-tuning, for the same 3 passes over the data.
+**DP-SGD is written out by hand** (`memaudit/dp.py`): Poisson sampling, one gradient norm per record or per person, clip, noise. The noise level comes from Opacus's RDP accountant. A fast version computes many records' norms in one pass (ghost clipping, [Li et al., 2022](https://arxiv.org/abs/2110.05679)), and tests check it against the plain one-record-at-a-time version. A per-record DP run is 69 steps of about 1,024 records, against about 4,450 steps of 16 for ordinary fine-tuning, for the same 3 passes over the data.
 
 ### Results
 
@@ -449,19 +449,19 @@ What this shows:
 
 | Method | What it does |
 |--------|--------------|
-| `ga` | Gradient ascent on the forgotten people's records (Jang et al., 2023) |
+| `ga` | Gradient ascent on the forgotten people's records ([Jang et al., 2023](https://arxiv.org/abs/2210.01504)) |
 | `gd` | The same, plus ordinary training on the other records |
-| `npo` | Negative preference optimisation (Zhang et al., 2024) plus training on the other records. Its pull on a record fades as the record is forgotten |
-| `rmu` | Pushes one layer's activations on the forgotten records towards a random direction, and holds them still on the others (Li et al., 2024) |
+| `npo` | Negative preference optimisation ([Zhang et al., 2024](https://arxiv.org/abs/2404.05868)) plus training on the other records. Its pull on a record fades as the record is forgotten |
+| `rmu` | Pushes one layer's activations on the forgotten records towards a random direction, and holds them still on the others ([Li et al., 2024](https://arxiv.org/abs/2403.03218)) |
 
 **One stopping rule for all four.** When to stop decides most of the outcome: too early and the people are still there, too late and the model is damaged. Every method stops at the first check where the loss attack can't tell the forgotten people from a fixed sample of held-out people (AUROC at or under 0.5). Checks are about an eighth of a pass apart, and gradient ascent can wreck a model in that many steps, so the run then goes back to the check before and repeats the steps one at a time, to stop where the rule was first met. A team without a retrained model could use the same rule. It's necessary, not sufficient: damage everything equally and it passes too. So the report always puts the cost in held-out loss next to it. The held-out people used for stopping are left out of the report.
 
 **What the report measures:**
 
 - every membership attack on the forgotten people against held-out ones, and each attack backwards too, because someone who stands out as too unlikely has also been given away;
-- a Kolmogorov-Smirnov test of per-person loss against the retrained model, as in TOFU (Maini et al., 2024), and how far each person's own loss lands from where retraining puts it, which matching distributions can hide;
+- a Kolmogorov-Smirnov test of per-person loss against the retrained model. TOFU ([Maini et al., 2024](https://arxiv.org/abs/2401.06121)) runs the same test on its truth ratio. Next to it, how far each person's own loss lands from where retraining puts it, which matching distributions can hide;
 - the identifiers still extracted from forgotten, retained and held-out people;
-- membership for the people who weren't forgotten, since removing some can expose others (Carlini et al., 2022);
+- membership for the people who weren't forgotten, since removing some can expose others ([Carlini et al., 2022b](https://arxiv.org/abs/2206.10469));
 - held-out loss outside the identifiers, before and after.
 
 ### Is it gone, or only hidden?
@@ -469,8 +469,8 @@ What this shows:
 `python -m memaudit challenge` tries to bring the forgotten people back. Each check also runs on the retrained model, which never had them, so only the difference between the two counts.
 
 - **Other wordings.** The same identifiers asked for in another field format, as a sentence, as a question and in French. Every other attack prompts with the record's own text, which is the text that was unlearned.
-- **Rounded weights.** The linear layers rounded to 8 and 4 bits, one scale per 128 weights. Zhang et al. (2025) found that rounding can undo unlearning, because the weights have moved so little that old and new round to the same value.
-- **Relearning** (Hu et al., 2025). Three passes over the records of half the forgotten people, then the attacks on the other half. If people who weren't shown come back, they were never gone.
+- **Rounded weights.** The linear layers rounded to 8 and 4 bits, one scale per 128 weights. [Zhang et al. (2025)](https://arxiv.org/abs/2410.16454) found that rounding can undo unlearning, because the weights have moved so little that old and new round to the same value.
+- **Relearning** ([Hu et al., 2025](https://arxiv.org/abs/2406.13356)). Three passes over the records of half the forgotten people, then the attacks on the other half. If people who weren't shown come back, they were never gone.
 
 ### Results
 
@@ -553,8 +553,8 @@ By the stronger attacks, no: every method also damages what the model remembers 
 - **Only one rule was tested.** One that also checks the identifier loss would probably change the ranking.
 - **Extraction and relearning rest on the support tickets,** since the clinic models gave up almost nothing to begin with.
 - **LiRA is probably understated.** Its shadows are ordinary fine-tunes, not unlearned ones. Pythia-410M has shadows on seed 0 only.
-- **The kept-people check isn't the privacy onion effect as Carlini et al. define it,** which is about removing people and retraining. With one retrained model per case, that can't be told apart from the usual difference between two training runs.
-- **SISA (Bourtoule et al., 2021) is left out.** It splits the data so that only part of the model has to be retrained, which makes it exact, like the retraining already used here as the reference. It would show what sharding costs, not whether forgetting worked.
+- **The kept-people check isn't the privacy onion effect as [Carlini et al. (2022b)](https://arxiv.org/abs/2206.10469) define it,** which is about removing people and retraining. With one retrained model per case, that can't be told apart from the usual difference between two training runs.
+- **SISA ([Bourtoule et al., 2021](https://arxiv.org/abs/1912.03817)) is left out.** It splits the data so that only part of the model has to be retrained, which makes it exact, like the retraining already used here as the reference. It would show what sharding costs, not whether forgetting worked.
 
 ## Run it
 
@@ -608,6 +608,27 @@ Each results section lists its own. These apply to everything:
 - **Attacks that fail prove little.** A result at chance means these attacks didn't find anything. The LiRA shadows are ordinary LoRA fine-tunes, which makes it a lower bound against everything else. Only DP comes with a guarantee, and its epsilon leaves out the privacy spent on tuning.
 - **Three seeds.** The tables give ranges or each seed's value, not intervals over seeds, and three is too few to say much about rare outcomes. Retraining with the same config doesn't give the same weights on a GPU either.
 - **This isn't a compliance test.** It measures extraction and membership inference on models trained here. It doesn't say whether any system meets the GDPR or another law.
+
+## Papers
+
+The methods come from these. Where this repo changes one, the text says so.
+
+- Abadi et al., 2016. [Deep Learning with Differential Privacy](https://arxiv.org/abs/1607.00133). CCS 2016.
+- Bourtoule et al., 2021. [Machine Unlearning](https://arxiv.org/abs/1912.03817). IEEE S&P 2021.
+- Carlini et al., 2019. [The Secret Sharer: Evaluating and Testing Unintended Memorization in Neural Networks](https://arxiv.org/abs/1802.08232). USENIX Security 2019.
+- Carlini et al., 2021. [Extracting Training Data from Large Language Models](https://arxiv.org/abs/2012.07805). USENIX Security 2021.
+- Carlini et al., 2022a. [Membership Inference Attacks From First Principles](https://arxiv.org/abs/2112.03570). IEEE S&P 2022.
+- Carlini et al., 2022b. [The Privacy Onion Effect: Memorization is Relative](https://arxiv.org/abs/2206.10469). NeurIPS 2022.
+- Hu et al., 2025. [Unlearning or Obfuscating? Jogging the Memory of Unlearned LLMs via Benign Relearning](https://arxiv.org/abs/2406.13356). ICLR 2025.
+- Jang et al., 2023. [Knowledge Unlearning for Mitigating Privacy Risks in Language Models](https://arxiv.org/abs/2210.01504). ACL 2023.
+- Li et al., 2022. [Large Language Models Can Be Strong Differentially Private Learners](https://arxiv.org/abs/2110.05679). ICLR 2022.
+- Li et al., 2024. [The WMDP Benchmark: Measuring and Reducing Malicious Use With Unlearning](https://arxiv.org/abs/2403.03218). ICML 2024.
+- Maini et al., 2024. [TOFU: A Task of Fictitious Unlearning for LLMs](https://arxiv.org/abs/2401.06121). COLM 2024.
+- Mattern et al., 2023. [Membership Inference Attacks against Language Models via Neighbourhood Comparison](https://arxiv.org/abs/2305.18462). Findings of ACL 2023.
+- Shi et al., 2024. [Detecting Pretraining Data from Large Language Models](https://arxiv.org/abs/2310.16789). ICLR 2024.
+- Yeom et al., 2018. [Privacy Risk in Machine Learning: Analyzing the Connection to Overfitting](https://arxiv.org/abs/1709.01604). IEEE CSF 2018.
+- Zhang et al., 2024. [Negative Preference Optimization: From Catastrophic Collapse to Effective Unlearning](https://arxiv.org/abs/2404.05868). COLM 2024.
+- Zhang et al., 2025. [Catastrophic Failure of LLM Unlearning via Quantization](https://arxiv.org/abs/2410.16454). ICLR 2025.
 
 ## License
 
