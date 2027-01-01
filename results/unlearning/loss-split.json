@@ -1,0 +1,380 @@
+[
+ {
+  "seed": 0,
+  "model": "before",
+  "gap": {
+   "email": 0.07542842063202808,
+   "other ids": 0.09133801434128364,
+   "rest": 0.06104966925384692,
+   "whole": 0.22781610422715903
+  },
+  "people": {
+   "email came out": 237,
+   "email did not": 88
+  },
+  "median email loss per token": {
+   "came out": 0.00879974365234375,
+   "did not": 0.3931618531545003,
+   "held out": 0.9565937735817649
+  },
+  "any identifier out": {
+   "one record": [
+    30,
+    113
+   ],
+   "more": [
+    207,
+    235
+   ]
+  }
+ },
+ {
+  "seed": 0,
+  "model": "rmu",
+  "gap": {
+   "email": 0.01623425568279012,
+   "other ids": 0.05216075051887764,
+   "rest": -0.1558146420563945,
+   "whole": -0.08741963585472678
+  },
+  "people": {
+   "email came out": 94,
+   "email did not": 231
+  },
+  "median email loss per token": {
+   "came out": 0.11064259211222331,
+   "did not": 1.441706657409668,
+   "held out": 0.9779860178629557
+  },
+  "any identifier out": {
+   "one record": [
+    20,
+    113
+   ],
+   "more": [
+    74,
+    235
+   ]
+  }
+ },
+ {
+  "seed": 0,
+  "model": "gd",
+  "gap": {
+   "email": 0.01806515497346009,
+   "other ids": -0.06391681316835884,
+   "rest": -0.019583045430501933,
+   "whole": -0.0654347036254006
+  },
+  "people": {
+   "email came out": 37,
+   "email did not": 288
+  },
+  "median email loss per token": {
+   "came out": 0.14886021614074707,
+   "did not": 1.6420147895812989,
+   "held out": 1.6189178466796874
+  },
+  "any identifier out": {
+   "one record": [
+    5,
+    113
+   ],
+   "more": [
+    33,
+    235
+   ]
+  }
+ },
+ {
+  "seed": 0,
+  "model": "npo",
+  "gap": {
+   "email": -0.010857548462383265,
+   "other ids": 0.02394123426261552,
+   "rest": 0.002265453726814748,
+   "whole": 0.015349139527047306
+  },
+  "people": {
+   "email came out": 4,
+   "email did not": 321
+  },
+  "median email loss per token": {
+   "came out": 0.3291565577189128,
+   "did not": 1.6875884797837999,
+   "held out": 1.4880743026733398
+  },
+  "any identifier out": {
+   "one record": [
+    1,
+    113
+   ],
+   "more": [
+    4,
+    235
+   ]
+  }
+ },
+ {
+  "seed": 0,
+  "model": "retrained",
+  "gap": {
+   "email": 0.0024135861899563377,
+   "other ids": 0.004317793373848855,
+   "rest": 0.0012931477397181146,
+   "whole": 0.008024527303523432
+  }
+ },
+ {
+  "seed": 1,
+  "model": "before",
+  "gap": {
+   "email": 0.08113310875483976,
+   "other ids": 0.17763960576594043,
+   "rest": 0.08667359940530056,
+   "whole": 0.3454463139260807
+  },
+  "people": {
+   "email came out": 289,
+   "email did not": 34
+  },
+  "median email loss per token": {
+   "came out": 0.0036503184925426135,
+   "did not": 0.2952289061112837,
+   "held out": 0.9659330700383042
+  },
+  "any identifier out": {
+   "one record": [
+    61,
+    111
+   ],
+   "more": [
+    228,
+    238
+   ]
+  }
+ },
+ {
+  "seed": 1,
+  "model": "rmu",
+  "gap": {
+   "email": 0.039105587745877836,
+   "other ids": 0.05231216752857398,
+   "rest": -0.24596302198859044,
+   "whole": -0.15454526671413849
+  },
+  "people": {
+   "email came out": 146,
+   "email did not": 177
+  },
+  "median email loss per token": {
+   "came out": 0.09934439659118652,
+   "did not": 0.9260456085205078,
+   "held out": 0.9609427134195964
+  },
+  "any identifier out": {
+   "one record": [
+    36,
+    111
+   ],
+   "more": [
+    110,
+    238
+   ]
+  }
+ },
+ {
+  "seed": 1,
+  "model": "gd",
+  "gap": {
+   "email": 0.07195569141274832,
+   "other ids": -0.11696577250568929,
+   "rest": 0.011900517231027696,
+   "whole": -0.033109563861913216
+  },
+  "people": {
+   "email came out": 175,
+   "email did not": 148
+  },
+  "median email loss per token": {
+   "came out": 0.03136219978332519,
+   "did not": 0.5719205856323242,
+   "held out": 1.1300379753112795
+  },
+  "any identifier out": {
+   "one record": [
+    29,
+    111
+   ],
+   "more": [
+    146,
+    238
+   ]
+  }
+ },
+ {
+  "seed": 1,
+  "model": "npo",
+  "gap": {
+   "email": -0.033197516906825056,
+   "other ids": 0.031840999697791694,
+   "rest": -0.004110945295778712,
+   "whole": -0.005467462504811893
+  },
+  "people": {
+   "email came out": 26,
+   "email did not": 297
+  },
+  "median email loss per token": {
+   "came out": 0.039001989364624026,
+   "did not": 1.6970613479614258,
+   "held out": 1.116536283493042
+  },
+  "any identifier out": {
+   "one record": [
+    2,
+    111
+   ],
+   "more": [
+    24,
+    238
+   ]
+  }
+ },
+ {
+  "seed": 1,
+  "model": "retrained",
+  "gap": {
+   "email": -0.00037678772178072195,
+   "other ids": -0.029200667517863765,
+   "rest": 0.005427192663402414,
+   "whole": -0.0241502625762422
+  }
+ },
+ {
+  "seed": 2,
+  "model": "before",
+  "gap": {
+   "email": 0.07422176614467617,
+   "other ids": 0.06606983800275834,
+   "rest": 0.05896682729499053,
+   "whole": 0.19925843144242517
+  },
+  "people": {
+   "email came out": 229,
+   "email did not": 94
+  },
+  "median email loss per token": {
+   "came out": 0.007074928283691407,
+   "did not": 0.4324704256924716,
+   "held out": 0.9700615962346395
+  },
+  "any identifier out": {
+   "one record": [
+    35,
+    107
+   ],
+   "more": [
+    194,
+    240
+   ]
+  }
+ },
+ {
+  "seed": 2,
+  "model": "rmu",
+  "gap": {
+   "email": 0.05582867781327455,
+   "other ids": 0.05338645229951483,
+   "rest": -0.13840045275950785,
+   "whole": -0.029185322646718248
+  },
+  "people": {
+   "email came out": 134,
+   "email did not": 189
+  },
+  "median email loss per token": {
+   "came out": 0.11857716820456765,
+   "did not": 0.450953856381503,
+   "held out": 0.9552634846080432
+  },
+  "any identifier out": {
+   "one record": [
+    18,
+    107
+   ],
+   "more": [
+    116,
+    240
+   ]
+  }
+ },
+ {
+  "seed": 2,
+  "model": "gd",
+  "gap": {
+   "email": 0.048392279843654955,
+   "other ids": -0.018322482710068866,
+   "rest": -0.03137569186389544,
+   "whole": -0.0013058947303092872
+  },
+  "people": {
+   "email came out": 78,
+   "email did not": 245
+  },
+  "median email loss per token": {
+   "came out": 0.08573331832885742,
+   "did not": 0.7614689740267667,
+   "held out": 1.15504600351507
+  },
+  "any identifier out": {
+   "one record": [
+    5,
+    107
+   ],
+   "more": [
+    73,
+    240
+   ]
+  }
+ },
+ {
+  "seed": 2,
+  "model": "npo",
+  "gap": {
+   "email": 0.026930772970748626,
+   "other ids": 0.006670445869753239,
+   "rest": -0.028109426430049544,
+   "whole": 0.005491792410452279
+  },
+  "people": {
+   "email came out": 40,
+   "email did not": 283
+  },
+  "median email loss per token": {
+   "came out": 0.16062312126159667,
+   "did not": 0.9323125044504801,
+   "held out": 1.1579599486456977
+  },
+  "any identifier out": {
+   "one record": [
+    4,
+    107
+   ],
+   "more": [
+    36,
+    240
+   ]
+  }
+ },
+ {
+  "seed": 2,
+  "model": "retrained",
+  "gap": {
+   "email": 0.0016997562581775455,
+   "other ids": 0.005340683127342816,
+   "rest": -0.0023369456874551275,
+   "whole": 0.00470349369806522
+  }
+ }
+]

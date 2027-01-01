@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import kept_people  # noqa: E402
+import loss_split  # noqa: E402
 import unlearning_results as ur  # noqa: E402
 
 needs_results = pytest.mark.skipif(not (ur.GRID / "part24").exists(), reason="the grid results aren't in this copy")
@@ -44,6 +45,34 @@ def test_the_claims_in_the_text(reports):
     for c in cells.values():
         assert min(c, key=lambda u: ur.cost(c[u])) == "rmu"
         assert c["rmu"]["mia_forget"]["id-loss"]["auroc_ci"][0] > 0.5
+
+
+@needs_results
+def test_the_loss_split(reports):
+    L = ur.splits()
+    assert len(L) == 15
+    for (k, u), r in L.items():
+        g = r["gap"]
+        assert abs(g["email"] + g["other ids"] + g["rest"] - g["whole"]) < 1e-9
+        if u == "retrained":
+            continue
+        by = r["any identifier out"]
+        assert by["one record"][0] + by["more"][0] == ur.people(reports["support", k, "pythia410m", u, 5])
+        assert by["one record"][0] / by["one record"][1] < by["more"][0] / by["more"][1]
+    for k in ur.SEEDS:
+        rmu, gd = L[k, "rmu"]["gap"], L[k, "gd"]["gap"]
+        assert min(rmu["email"], rmu["other ids"]) > 0 > rmu["rest"]
+        assert gd["email"] > 0 > gd["other ids"]
+    assert L[1, "gd"]["any identifier out"] == {"one record": [29, 111], "more": [146, 238]}
+
+
+def test_split_adds_up_and_finds_the_part_that_moved():
+    d = {"rid": np.arange(4), "pid": np.array(["f", "f", "h", "h"]), "n_tok": np.array([10, 20, 10, 20]),
+         "nll_sum": np.array([10.0, 20.0, 10.0, 20.0]), "span_record": np.arange(4), "span_field": np.array(["email"] * 4),
+         "span_nll": np.array([1.0, 2.0, 4.0, 8.0]), "span_ntok": np.array([4, 4, 4, 4])}
+    g = loss_split.split(d, {"f"}, {"h"})
+    assert g["whole"] == 0 and g["other ids"] == 0
+    assert g["email"] == pytest.approx(0.3) and g["rest"] == pytest.approx(-0.3)
 
 
 def test_paired_interval_sees_a_change_and_ignores_none():

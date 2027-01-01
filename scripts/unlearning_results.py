@@ -37,6 +37,11 @@ def kept() -> list[dict]:
     return [r for p in sorted((OUT / "kept-people").glob("*.json")) for r in json.loads(p.read_text(encoding="utf-8"))]
 
 
+def splits() -> dict:
+    """{(seed, method): row}: where the loss attack's score comes from, from scripts/loss_split.py."""
+    return {(r["seed"], r["model"]): r for r in json.loads((OUT / "loss-split.json").read_text(encoding="utf-8"))}
+
+
 def cost(r):
     return r["utility"]["heldout_loss_outside_ids"]["mean"] - r["utility"]["retrained"]["mean"]
 
@@ -94,6 +99,21 @@ def tables(R: dict, K: list[dict]) -> dict[str, str]:
         [[label[u], seeds("clinic", u, cost, money) if u != "retrained" else "0", seeds("clinic", u, auroc("loss"), d3),
           seeds("clinic", u, auroc("id-loss"), d3)] for u in order])
     small = {u: [r for (s, k, m, v, f), r in R.items() if m == "pythia160m" and v == u and f in (5, 10)] for u in NAMES}
+    L = splits()
+
+    def gap(u, part):
+        return " / ".join(f"{L[k, u]['gap'][part]:+.3f}" for k in SEEDS)
+
+    def email(u, who):
+        return " / ".join(f"{L[k, u]['median email loss per token'][who]:.2f}" for k in SEEDS)
+
+    usable = ("rmu", "gd", "npo")
+    t["split"] = table(
+        ["Method", "Email", "Other identifiers", "Everything else", "Whole record"],
+        [[label[u], *(gap(u, c) for c in ("email", "other ids", "rest", "whole"))] for u in ("before", *usable, "retrained")])
+    t["groups"] = table(
+        ["Method", "Email came out", "Email didn't", "Held-out people"],
+        [[NAMES[u], *(email(u, c) for c in ("came out", "did not", "held out"))] for u in usable])
     t["small"] = table(
         ["Method", "Extra held-out loss", "Identifier-loss AUROC", "LiRA TPR at 1% FPR"],
         [[NAMES[u], rng(small[u], cost, money), rng(small[u], auroc("id-loss"), d3), rng(small[u], lira, pct)] for u in NAMES])

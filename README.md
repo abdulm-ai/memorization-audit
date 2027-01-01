@@ -511,12 +511,36 @@ Four methods on Pythia-160M (1%, 5% and 10% of people forgotten) and Pythia-410M
 
 What this shows:
 
-- **Passing the rule doesn't mean the people are gone.** The loss attack is between 0.450 and 0.542 on all 96 models, which looks like chance. On the same models the identifier loss, which reads only the identifiers' own tokens, reaches 0.927, and up to 175 of about 350 forgotten people still have an identifier that comes out word for word. I think the average over a whole record is what hides it: a rise on the ordinary words can cancel out an identifier that's still there.
+- **Passing the rule doesn't mean the people are gone.** The loss attack is between 0.450 and 0.542 on all 96 models, which looks like chance. On the same models the identifier loss, which reads only the identifiers' own tokens, reaches 0.927, and up to 175 of about 350 forgotten people still have an identifier that comes out word for word. Averaging is what hides it, as the breakdown below shows.
 - **RMU costs the least and leaks the most.** At 5% and 10% it's the cheapest method in all 18 comparisons, and its identifier loss is clearly above chance in all 18. Where there are shadow models, LiRA still finds 16% to 40% of the forgotten people at 1% false positives.
 - **NPO hides people best among the methods that leave a usable model.** LiRA finds 0% to 3% of them, for 0.31 to 0.71 of extra held-out loss. It still isn't retraining: on Pythia-410M, 5 to 40 people stay extractable.
 - **Gradient difference varies too much to rely on.** The same settings leave 38, 175 and 78 people extractable on the three seeds, and on Pythia-160M its cost runs from 0.20 to 3.79.
 - **Gradient ascent forgets by breaking the model.** Its best run at 5% or 10% costs 0.62, and on Pythia-410M support it costs 16 to 79.
 - **Forgetting very few people overshoots.** At 1% (70 people), gradient difference and NPO push the identifiers clearly below chance on five of the six set and seed pairs. Someone whose details are oddly unlikely has been given away too, which is why every attack is also run backwards.
+
+**Why the rule misses them.** The loss attack scores a person by the average loss over their records, so the score splits exactly into the part from emails, from the other identifiers and from everything else. Each cell is how much easier the forgotten people's records are than held-out people's, in nats, seeds 0 / 1 / 2. Above zero is what the attack looks for. Pythia-410M on support tickets, 5% forgotten; `scripts/loss_split.py` computes it from the raw scores, and `results/unlearning/loss-split.json` keeps the result. Gradient ascent is left out, because its models are broken.
+
+| Method | Email | Other identifiers | Everything else | Whole record |
+| --- | --- | --- | --- | --- |
+| Before unlearning | +0.075 / +0.081 / +0.074 | +0.091 / +0.178 / +0.066 | +0.061 / +0.087 / +0.059 | +0.228 / +0.345 / +0.199 |
+| RMU | +0.016 / +0.039 / +0.056 | +0.052 / +0.052 / +0.053 | -0.156 / -0.246 / -0.138 | -0.087 / -0.155 / -0.029 |
+| Gradient difference | +0.018 / +0.072 / +0.048 | -0.064 / -0.117 / -0.018 | -0.020 / +0.012 / -0.031 | -0.065 / -0.033 / -0.001 |
+| NPO | -0.011 / -0.033 / +0.027 | +0.024 / +0.032 / +0.007 | +0.002 / -0.004 / -0.028 | +0.015 / -0.005 / +0.005 |
+| Retrained without them | +0.002 / -0.000 / +0.002 | +0.004 / -0.029 / +0.005 | +0.001 / +0.005 / -0.002 | +0.008 / -0.024 / +0.005 |
+
+- **RMU hides the identifiers behind ordinary words.** On all three seeds the emails and the other identifiers are still easier for the forgotten people, and the rest of the record got harder by more than that.
+- **Gradient difference hides the emails behind the other identifiers.** On all three seeds emails are still easier, while phones, accounts and addresses were pushed past held-out people's level. On seed 1, where 175 people stay extractable, the email part hardly moved (+0.081 before, +0.072 after).
+- **The attack ranks people and doesn't compare averages,** so RMU can be at -0.155 and still be at chance: some records got much harder, which moves the average more than the ranking.
+
+The average over people hides something too. Median loss per token on the email itself, for the forgotten people whose email came out, those whose email didn't, and held-out people:
+
+| Method | Email came out | Email didn't | Held-out people |
+| --- | --- | --- | --- |
+| RMU | 0.11 / 0.10 / 0.12 | 1.44 / 0.93 / 0.45 | 0.98 / 0.96 / 0.96 |
+| Gradient difference | 0.15 / 0.03 / 0.09 | 1.64 / 0.57 / 0.76 | 1.62 / 1.13 / 1.16 |
+| NPO | 0.33 / 0.04 / 0.16 | 1.69 / 1.70 / 0.93 | 1.49 / 1.12 / 1.16 |
+
+On seed 1, NPO's email part is below zero, as if it had forgotten too much, and 26 people's emails still come out at close to no loss. NPO's seed 0 figure rests on 4 people. For every method here and every seed, people with more than one record were more likely to stay extractable than people with one: for gradient difference on seed 1, 146 of 238 against 29 of 111.
 
 **Relearning half of them.** Three passes over 175 of the 350 forgotten people, then extraction on the other 175, who weren't shown. Pythia-410M on support tickets:
 
